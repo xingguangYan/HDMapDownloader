@@ -32,21 +32,6 @@ pub enum DcResult {
     Err(String),
 }
 
-#[derive(Clone)]
-pub struct VecLevel {
-    pub label: String,
-    pub name: String,
-    pub kind: String,
-    pub prov: String,
-    pub city: String,
-}
-
-pub enum VecMsg {
-    Located(String, Vec<VecLevel>),
-    Saved(String, Vec<crate::adm::AdmFeature>),
-    Err(String),
-}
-
 pub struct Progress {
     pub running: bool,
     pub total: usize,
@@ -171,15 +156,6 @@ pub struct App {
     pub dc_status: String,
     dc_rx: Option<Receiver<DcResult>>,
     pub gee_kw: String,
-
-    // ---- v4.2: 矢量点选下载 / 使用说明 ----
-    pub vec_open: bool,
-    pub vec_busy: bool,
-    pub vec_loc: String,
-    pub vec_levels: Vec<VecLevel>,
-    pub vec_status: String,
-    vec_rx2: Option<Receiver<VecMsg>>,
-    pub help_open: bool,
 }
 
 impl App {
@@ -265,13 +241,6 @@ impl App {
             dc_status: String::new(),
             dc_rx: None,
             gee_kw: String::new(),
-            vec_open: false,
-            vec_busy: false,
-            vec_loc: String::new(),
-            vec_levels: Vec::new(),
-            vec_status: String::new(),
-            vec_rx2: None,
-            help_open: false,
         }
     }
 
@@ -450,7 +419,6 @@ impl App {
         self.tick_adm();
         self.tick_stac();
 self.tick_dc();
-        self.tick_vec();
         self.tick_band();
         self.tick_ai();
     }
@@ -920,8 +888,6 @@ self.tick_dc();
 
     // ---------- v4.1：全部清除 ----------
     pub fn clear_all(&mut self) {
-        self.tool = 0;
-        self.select_mode = false;
         self.sel_bounds = None;
         self.poly_pts.clear();
         self.adm_polys.clear();
