@@ -910,7 +910,7 @@ const admCache = {};
 let admLayer = null, admCur = null;
 async function admJson(code){
   if(admCache[code]) return admCache[code];
-  const r = await fetch(DATAV + code + "_full.json", {referrerPolicy:"no-referrer"});
+  const r = await fetch(DATAV + code + "_full.json");
   const d = await r.json();
   admCache[code] = d;
   return d;
@@ -1308,7 +1308,7 @@ const DVF = "https://geo.datav.aliyun.com/areas_v3/bound/";
 let cnProvFeats = null;
 async function provFeats(){
   if(cnProvFeats) return cnProvFeats;
-  const r = await fetch(DVF + "100000_full.json", {referrerPolicy:"no-referrer"});
+  const r = await fetch(DVF + "100000_full.json");
   if(!r.ok) throw new Error("HTTP " + r.status);
   const j = await r.json();
   cnProvFeats = (j.features || []).filter(f => f.properties && f.properties.level === "province");
@@ -1317,7 +1317,7 @@ async function provFeats(){
 const treeCache = {};
 async function treeOf(code){
   if(treeCache[code]) return treeCache[code];
-  const r = await fetch(DVF + code + "_full.json", {referrerPolicy:"no-referrer"});
+  const r = await fetch(DVF + code + "_full.json");
   if(!r.ok) throw new Error("HTTP " + r.status);
   const j = await r.json();
   treeCache[code] = (j.features || []).filter(f => f.properties && f.properties.adcode && String(f.properties.adcode) !== String(code));
@@ -1369,7 +1369,7 @@ async function vecResolve(it, ctx){
   }
 }
 async function dlBoundary(code, name){
-  const r = await fetch(DVF + code + ".json", {referrerPolicy:"no-referrer"});
+  const r = await fetch(DVF + code + ".json");
   if(!r.ok) throw new Error("HTTP " + r.status);
   const j = await r.json();
   const blob = new Blob([JSON.stringify(j)], {type:"application/geo+json"});
