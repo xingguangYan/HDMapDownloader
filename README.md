@@ -18,12 +18,12 @@
 - **矢量点选下载**: 矢量模式下直接点击地图任意位置，反向地理定位后弹出窗口，选择 国家 / 省 / 市 / 县(区) 四级行政边界，确认即下载该级 GeoJSON 矢量
 - **使用说明**: 地图右上角「❓ 使用说明」按钮，打开 8 步使用向导(中英双语)
 - **全部清除修复**: 多边形点与临时图层现在会被真正从地图移除(此前仅清除引用，界面残留)
-- **谷歌混合源修正**: 谷歌混合(影像+地名) 改用 mt0~3.google.com 并明确标注「需科学上网/镜像」
+- **谷歌混合源修正**: 谷歌混合(影像+地名) 改用 mt0~3.google.com 并明确标注「需国际网络/镜像」
 - **Sentinel-2 无云镶嵌 2020**: EOX s2cloudless-2020 全球无云镶嵌(实测 z4-z12 稳定)
 
 ## v4.1 功能(v4.0)
 
-1. **多源高清瓦片**: Esri / 谷歌卫星(需科学上网) / 高德卫星影像 / OpenStreetMap / CartoDB / OpenTopoMap / EOX Sentinel-2 无云镶嵌 / NASA GIBS Blue Marble / MODIS / VIIRS / HLS(Landsat, Sentinel-2) / 天地图(填 tk) / Planet(填 Key) / 自定义源
+1. **多源高清瓦片**: Esri / 谷歌卫星(需国际网络) / 高德卫星影像 / OpenStreetMap / CartoDB / OpenTopoMap / EOX Sentinel-2 无云镶嵌 / NASA GIBS Blue Marble / MODIS / VIIRS / HLS(Landsat, Sentinel-2) / 天地图(填 tk) / Planet(填 Key) / 自定义源
 2. **选区工具**: 矩形框选 / 多边形(≥3 点双击结束) / 点选(±0.005 度)
 3. **矢量 / 影像双模式**: 矢量模式下点击行政区矢量即选中并提示下载 GeoJSON; 影像模式下点击矢量设为检索范围
 4. **行政矢量**: DataV 行政区划(国家/省/市/县)，地名或 6 位 adcode 定位

@@ -105,15 +105,15 @@ pub fn catalog() -> Vec<SourceEntry> {
         SourceEntry {
             id: "google_sat", name: "谷歌卫星影像", group: "基础底图",
             kind: SourceKind::Xyz, max_zoom: 20, requires_key: false, time_support: false,
-            license: "Google 服务条款", note: "免Key瓦片（lyrs=s）。需科学上网/镜像访问（国内直连不可达）；仅供学习测试，正式商用请遵守 Google 条款。",
+            license: "Google 服务条款", note: "免Key瓦片（lyrs=s）。需国际网络/镜像访问（国内直连不可达）；仅供学习测试，正式商用请遵守 Google 条款。",
             homepage: "https://maps.google.com/",
             url_template: "https://mt0.google.com/vt/lyrs=s&gl=cn&x={x}&y={y}&z={z}",
             wms_endpoint: "", wms_layers: "",
         },
         SourceEntry {
-            id: "ghyb", name: "谷歌混合（影像+地名，需科学上网）", group: "基础底图",
+            id: "ghyb", name: "谷歌混合（影像+地名，需国际网络）", group: "基础底图",
             kind: SourceKind::Xyz, max_zoom: 20, requires_key: false, time_support: false,
-            license: "Google 服务条款", note: "免Key瓦片（lyrs=y 影像+地名）。需科学上网/镜像访问（国内直连不可达）。",
+            license: "Google 服务条款", note: "免Key瓦片（lyrs=y 影像+地名）。需国际网络/镜像访问（国内直连不可达）。",
             homepage: "https://maps.google.com/",
             url_template: "https://mt0.google.com/vt/lyrs=y&gl=cn&x={x}&y={y}&z={z}",
             wms_endpoint: "", wms_layers: "",

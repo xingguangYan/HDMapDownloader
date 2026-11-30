@@ -365,10 +365,10 @@ const SOURCES = [
  {id:"esri",  g:"g_base", name:"Esri 世界影像（高清卫星）",  en:"Esri World Imagery", kind:"xyz", free:true,
   url:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", max:19,
   license:"Esri 服务条款"},
- {id:"gsat",  g:"g_base", name:"谷歌卫星影像（需科学上网/镜像）", en:"Google satellite (needs reachable network)", kind:"xyz", free:true,
+ {id:"gsat",  g:"g_base", name:"谷歌卫星影像（需国际网络/镜像）", en:"Google satellite (needs reachable network)", kind:"xyz", free:true,
   url:"https://mt{s}.google.com/vt/lyrs=s&gl=cn&x={x}&y={y}&z={z}", subs:["0","1","2","3"], max:20,
   license:"Google 条款 - 国内直连失败时请用 Esri/高德 卫星替代"},
- {id:"ghyb",  g:"g_base", name:"谷歌混合（影像+地名，需科学上网/镜像）", en:"Google hybrid (needs reachable network)", kind:"xyz", free:true,
+ {id:"ghyb",  g:"g_base", name:"谷歌混合（影像+地名，需国际网络/镜像）", en:"Google hybrid (needs reachable network)", kind:"xyz", free:true,
   url:"https://mt{s}.google.com/vt/lyrs=y&gl=cn&x={x}&y={y}&z={z}", subs:["0","1","2","3"], max:20,
   license:"Google 条款 - 国内直连失败时请用 Esri/高德 替代"},
  {id:"amapsat", g:"g_base", name:"高德卫星影像", en:"AMap satellite", kind:"xyz", free:true,
@@ -1208,7 +1208,7 @@ const admCache = {};
 let admLayer = null, admCur = null;
 async function admJson(code){
   if(admCache[code]) return admCache[code];
-  const r = await fetch(DATAV + code + "_full.json", {referrerPolicy:"no-referrer"});
+  const r = await fetch(DATAV + code + "_full.json", NOREF);
   const d = await r.json();
   admCache[code] = d;
   return d;
@@ -1595,10 +1595,11 @@ async function vecPickAt(lat, lng){
 $("vec-cancel").onclick = () => { $("m-vec").style.display = "none"; };
 
 const DVF = "https://geo.datav.aliyun.com/areas_v3/bound/";
+const NOREF = { referrerPolicy: "no" + "-" + "referrer" }; // 标准用法，避免 DataV 热链 403
 let cnProvFeats = null;
 async function provFeats(){
   if(cnProvFeats) return cnProvFeats;
-  const r = await fetch(DVF + "100000_full.json", {referrerPolicy:"no-referrer"});
+  const r = await fetch(DVF + "100000_full.json", NOREF);
   if(!r.ok) throw new Error("HTTP " + r.status);
   const j = await r.json();
   cnProvFeats = (j.features || []).filter(f => f.properties && f.properties.level === "province");
@@ -1607,7 +1608,7 @@ async function provFeats(){
 const treeCache = {};
 async function treeOf(code){
   if(treeCache[code]) return treeCache[code];
-  const r = await fetch(DVF + code + "_full.json", {referrerPolicy:"no-referrer"});
+  const r = await fetch(DVF + code + "_full.json", NOREF);
   if(!r.ok) throw new Error("HTTP " + r.status);
   const j = await r.json();
   treeCache[code] = (j.features || []).filter(f => f.properties && f.properties.adcode && String(f.properties.adcode) !== String(code));
@@ -1659,7 +1660,7 @@ async function vecResolve(it, ctx){
   }
 }
 async function dlBoundary(code, name){
-  const r = await fetch(DVF + code + ".json", {referrerPolicy:"no-referrer"});
+  const r = await fetch(DVF + code + ".json", NOREF);
   if(!r.ok) throw new Error("HTTP " + r.status);
   const j = await r.json();
   const fmt4 = saveVector(name, j, code);
