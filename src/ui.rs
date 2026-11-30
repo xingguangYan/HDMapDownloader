@@ -13,16 +13,13 @@ pub fn ui(app: &mut App, ctx: &egui::Context) {
     egui::TopBottomPanel::top("top").show(ctx, |ui| {
         ui.horizontal(|ui| {
             ui.heading(if matches!(app.lang, crate::i18n::Lang::En) {
-                "HD Map Downloader v4.2"
+                "HD Map Downloader v4.1"
             } else {
-                "HD 高清地图下载器 v4.2"
+                "HD 高清地图下载器 v4.1"
             });
             ui.separator();
             ui.label(format!("{}: {}", app.tr("当前源", "Source"), app.active_name()));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button(app.tr("❓ 使用说明", "❓ Help")).clicked() {
-                    app.help_open = true;
-                }
                 if ui.button(if matches!(app.lang, crate::i18n::Lang::En) { "中文" } else { "EN" }).clicked() {
                     app.lang = if matches!(app.lang, crate::i18n::Lang::En) { crate::i18n::Lang::Zh } else { crate::i18n::Lang::En };
                     app.status = app.tr("语言已切换", "Language switched");
@@ -72,12 +69,6 @@ pub fn ui(app: &mut App, ctx: &egui::Context) {
 
     if app.time_modal {
         time_modal(app, ctx);
-    }
-    if app.vec_open {
-        vec_window(app, ctx);
-    }
-    if app.help_open {
-        help_window(app, ctx);
     }
     if app.cs_open {
         custom_source_window(app, ctx);
@@ -599,64 +590,6 @@ fn gee_section(app: &mut App, ui: &mut egui::Ui) {
     }
 }
 
-fn vec_window(app: &mut App, ctx: &egui::Context) {
-    let mut open = app.vec_open;
-    egui::Window::new(app.tr("选择要下载的矢量边界", "Pick a boundary to download"))
-        .open(&mut open)
-        .resizable(false)
-        .show(ctx, |ui| {
-            ui.label(&app.vec_loc);
-            if app.vec_busy {
-                ui.label(egui::RichText::new(app.tr("加载中…", "Loading...")).small());
-            }
-            let levels = app.vec_levels.clone();
-            for (i, l) in levels.iter().enumerate() {
-                if ui.button(format!("【{}】{}", l.label, l.name)).clicked() {
-                    app.vec_choose(i);
-                }
-            }
-            if !app.vec_status.is_empty() {
-                ui.label(egui::RichText::new(&app.vec_status).small().weak());
-            }
-        });
-    app.vec_open = open;
-}
-
-fn help_window(app: &mut App, ctx: &egui::Context) {
-    let mut open = app.help_open;
-    egui::Window::new(app.tr("使用说明", "Help"))
-        .open(&mut open)
-        .resizable(false)
-        .default_width(560.0)
-        .show(ctx, |ui| {
-            let zh = [
-                "1. 选数据源：左侧从 20+ 数据源中选择（免 Key 源直接可用；天地图 / Planet 在下方填入 Key）。",
-                "2. 划定范围：框选（拖动）、多边形（单击加点、双击结束）、点选，或在行政矢量中按地名搜索。",
-                "3. 影像模式：点击行政区矢量即设为影像检索范围；矢量模式：点击地图任意位置，弹窗中选择下载 国家 / 省 / 市 / 县 的矢量边界（GeoJSON）。",
-                "4. 下载瓦片：设置缩放级别后点「开始下载」，完成后可导出 ZIP。",
-                "5. 公开影像：左侧「公开影像检索」选 Sentinel-2 / Landsat 等数据集，确认时间范围与云量后检索，勾选波段下载（Sentinel-2 为 COG 直连）。",
-                "6. 数据中心：输入关键字检索 Zenodo / NASA Earthdata / Copernicus 公开数据；GEE 目录列出常用数据集（需 Google 账号）。",
-                "7. AI 助手：右栏填入 OpenAI 兼容接口与 Key，用自然语言直接指挥下载（例：下载杭州市 2024-06 云量≤10% 的 Sentinel-2 B02/B03）。",
-                "8. 联系：xingguangyan0703@gmail.com · 打赏二维码在左下角「请作者喝杯咖啡」。",
-            ];
-            let en = [
-                "1. Pick a source on the left (free sources need no key; Tianditu / Planet need a key below).",
-                "2. Define a region: rectangle (drag), polygon (click vertices, double-click to finish), point, or search an admin region by name.",
-                "3. Image mode: click an admin vector to set it as the imagery region. Vector mode: click anywhere on the map and pick Country / Province / City / County boundary to download (GeoJSON).",
-                "4. Download tiles: set the zoom range, press 'Start download', then export the ZIP.",
-                "5. Open imagery: pick Sentinel-2 / Landsat in 'Open Imagery Search', confirm time range & cloud, search, check bands and download (Sentinel-2 COG direct).",
-                "6. Data Center: search Zenodo / NASA Earthdata / Copernicus; the GEE catalog lists common datasets (Google account needed).",
-                "7. AI assistant: fill in an OpenAI-compatible endpoint & key on the right, then describe what you want in plain language.",
-                "8. Contact: xingguangyan0703@gmail.com - 'Buy me a coffee' QR at bottom-left.",
-            ];
-            for t in if matches!(app.lang, crate::i18n::Lang::En) { en } else { zh } {
-                ui.label(egui::RichText::new(t).small());
-                ui.add_space(1.0);
-            }
-        });
-    app.help_open = open;
-}
-
 fn draw_feature_rings(painter: &egui::Painter, view: &crate::mapview::MapView, rect: &egui::Rect, feats: &[AdmFeature], color: egui::Color32, thickness: f32) {
     for f in feats {
         for ring in &f.outer_rings {
@@ -799,11 +732,7 @@ fn map_panel(app: &mut App, ui: &mut egui::Ui, ctx: &egui::Context) {
                     app.status = app.tr("点选区域完成（±0.005 度）", "Point region set (+-0.005 deg)");
                 }
                 _ => {
-                    if app.rg_mode == 1 {
-                        app.vec_pick(ll.lat, ll.lng);
-                    } else {
-                        app.adm_hit_select(&ll);
-                    }
+                    app.adm_hit_select(&ll);
                 }
             }
         }
