@@ -168,6 +168,22 @@ pub fn find_region(kw: &str) -> Result<Vec<AdmFeature>, String> {
     Err(format!("未找到该行政区: {kw}"))
 }
 
+/// 抓取 {code}.json（该行政区的单条边界，无子要素）
+pub fn load_bare(code: &str) -> Result<AdmFeature, String> {
+    let url = format!("{DATAV}/{code}.json");
+    let v = fetch_json(&url)?;
+    let feats = v.get("features").and_then(|f| f.as_array()).ok_or("无 features")?;
+    let f = feats.first().ok_or("无要素")?;
+    parse_feature(f).ok_or_else(|| "解析失败".to_string())
+}
+
+/// 在要素列表里按名称匹配（精确 -> 简名前缀）
+pub fn find_by_name<'a>(feats: &'a [AdmFeature], name: &str) -> Option<&'a AdmFeature> {
+    feats.iter().find(|f| f.name == name)
+        .or_else(|| feats.iter().find(|f| short_name(&f.name) == short_name(name)))
+        .or_else(|| feats.iter().find(|f| f.name.starts_with(name) || name.starts_with(&f.name)))
+}
+
 /// 点击命中：点在任一外环内（ray casting）
 pub fn hit(pt: (f64, f64), rings: &[Vec<(f64, f64)>]) -> bool {
     for ring in rings {
@@ -205,6 +221,15 @@ mod tests {
         let ring = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0), (0.0, 0.0)];
         assert!(hit((5.0, 5.0), &[ring.clone()]));
         assert!(!hit((15.0, 5.0), &[ring]));
+    }
+    #[test]
+    fn datav_tree_and_bare() {
+        let cities = load_code("420000").expect("load province tree");
+        let wh = find_by_name(&cities, "武汉市").expect("find city");
+        assert_eq!(wh.code, "420100");
+        let bare = load_bare("420100").expect("load bare city");
+        assert_eq!(bare.name, "武汉市");
+        assert!(!bare.outer_rings.is_empty());
     }
     #[test]
     fn short_name_test() {

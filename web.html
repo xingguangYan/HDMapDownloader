@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HD高清地图下载器 v4.1</title>
+<title>HD高清地图下载器 v4.2</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -18,6 +18,8 @@ html,body{height:100%;overflow:hidden;font-family:"Microsoft YaHei","Segoe UI",s
 #side{width:290px;min-width:290px;overflow-y:auto;background:#121924;border-right:1px solid #242f3f;padding:10px}
 #main{flex:1;position:relative;min-width:0}
 #map{position:absolute;inset:0;background:#151b24}
+#helpbtn{position:absolute;top:10px;right:12px;z-index:1000}
+#m-vec .vbtn{display:block;width:100%;text-align:left;margin-top:7px}
 #ai{width:300px;min-width:300px;display:flex;flex-direction:column;background:#121924;border-left:1px solid #242f3f}
 .sect{border:1px solid #242f3f;border-radius:9px;padding:9px;margin-bottom:10px;background:#151d2a}
 .sect .hd{font-size:12px;font-weight:700;color:#9fb4c8;margin-bottom:7px;letter-spacing:.5px}
@@ -107,7 +109,7 @@ input[type=range]{flex:1;padding:0}
 </head>
 <body>
 <div id="topbar">
-  <div class="brand"><h1 data-i18n="t_title">HD 高清地图下载器</h1><span class="ver">v4.1</span></div>
+  <div class="brand"><h1 data-i18n="t_title">HD 高清地图下载器</h1><span class="ver">v4.2</span></div>
   <div class="sp"></div>
   <button class="btn" id="btn-lang" style="max-width:90px">EN</button>
 </div>
@@ -178,6 +180,7 @@ input[type=range]{flex:1;padding:0}
   </div>
   <div id="main">
     <div id="map"></div>
+    <div id="helpbtn"><button class="btn" id="btn-help" data-i18n="t_help">使用说明</button></div>
     <div id="csearch"><input id="csearch-in" placeholder="搜索：数据源 / 行政区(武汉) / 数据集(sentinel)…"><button class="btn" id="csearch-btn">⌕</button></div>
     <div id="selinfo"></div>
     <div id="coord">--</div>
@@ -243,6 +246,22 @@ input[type=range]{flex:1;padding:0}
     <div id="gee-list" style="max-height:44vh;overflow-y:auto;margin-top:6px"></div>
   </div>
 </div>
+<div class="modal-mask" id="m-vec">
+  <div class="modal" style="width:420px">
+    <h3 data-i18n="t_vecpick">选择要下载的矢量边界</h3>
+    <div class="note" id="vec-loc"></div>
+    <div id="vec-levels"></div>
+    <div class="note" id="vec-status"></div>
+    <div class="ops"><button class="btn" id="vec-cancel" data-i18n="t_cancel">关闭</button></div>
+  </div>
+</div>
+<div class="modal-mask" id="m-help">
+  <div class="modal" style="width:640px">
+    <h3 data-i18n="t_helptitle">使用说明</h3>
+    <div id="help-body" style="font-size:12.5px;line-height:1.85"></div>
+    <div class="ops"><button class="btn" id="help-cancel" data-i18n="t_cancel">关闭</button></div>
+  </div>
+</div>
 <div class="modal-mask" id="m-region">
   <div class="modal" style="width:380px">
     <h3>已选中矢量区域</h3>
@@ -256,7 +275,7 @@ input[type=range]{flex:1;padding:0}
   </div>
 </div>
 <script>
-/* ================= HD Map Downloader v4.1 - core ================= */
+/* ================= HD Map Downloader v4.2 - core ================= */
 const $ = id => document.getElementById(id);
 function st(t){ $("status").textContent = t; }
 
@@ -277,6 +296,7 @@ const LANG = {
  t_ai:["AI 助手（自带 Key）","AI Assistant (own key)"], t_coffee:["请作者喝杯咖啡","Buy me a coffee"],
  t_mt:["检索前：选择时间范围","Before search: pick a time range"], t_from:["开始","From"], t_to:["结束","To"],
  t_start:["开始检索","Start Search"], t_cancel:["取消","Cancel"],
+ t_help:["使用说明","Help"], t_helptitle:["使用说明","Help"], t_vecpick:["选择要下载的矢量边界","Pick a boundary to download"],
  t_ms:["接入自定义地图源（登录后接入）","Add custom map source (post-login)"], t_connect:["接入","Connect"],
  t_modeimg:["影像模式","Image mode"], t_modevec:["矢量模式","Vector mode"], t_clearall:["全部清除","Clear all"],
  t_dc:["数据中心搜索","Data center search"], t_gee:["GEE 数据集目录","Google Earth Engine catalog"],
@@ -312,7 +332,7 @@ function applyI18n(){
     const v = LANG[el.getAttribute("data-i18n")]; if(v) el.textContent = v[lang];
   });
   $("btn-lang").textContent = lang===0 ? "EN" : "中文";
-  document.title = T("t_title") + " v4.1";
+  document.title = T("t_title") + " v4.2";
   renderSources(); renderToolBtns(); renderCollections();
 }
 
@@ -324,9 +344,9 @@ const SOURCES = [
  {id:"gsat",  g:"g_base", name:"谷歌卫星影像（需科学上网/镜像）", en:"Google satellite (needs reachable network)", kind:"xyz", free:true,
   url:"https://mt{s}.google.com/vt/lyrs=s&gl=cn&x={x}&y={y}&z={z}", subs:["0","1","2","3"], max:20,
   license:"Google 条款 - 国内直连失败时请用 Esri/高德 卫星替代"},
- {id:"ghyb",  g:"g_base", name:"谷歌混合（影像+地名）", en:"Google hybrid", kind:"xyz", free:true,
-  url:"https://mt{s}.google.cn/vt/lyrs=y&gl=cn&x={x}&y={y}&z={z}", subs:["0","1","2","3"], max:20,
-  license:"Google 条款 - 仅供学习测试"},
+ {id:"ghyb",  g:"g_base", name:"谷歌混合（影像+地名，需科学上网/镜像）", en:"Google hybrid (needs reachable network)", kind:"xyz", free:true,
+  url:"https://mt{s}.google.com/vt/lyrs=y&gl=cn&x={x}&y={y}&z={z}", subs:["0","1","2","3"], max:20,
+  license:"Google 条款 - 国内直连失败时请用 Esri/高德 替代"},
  {id:"amapsat", g:"g_base", name:"高德卫星影像", en:"AMap satellite", kind:"xyz", free:true,
   url:"https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}", subs:["1","2","3","4"], max:18,
   license:"高德服务条款"},
@@ -461,7 +481,9 @@ let drawing = false, drawStart = null, tmpRect = null;
 let polyPts = [], polyMarks = [], polyLine = null, selDraw = [];
 function clearSelArtifacts(){
   selDraw.forEach(l => map.removeLayer(l)); selDraw = [];
-  polyPts = []; polyMarks = []; polyLine = null;
+  polyMarks.forEach(m => map.removeLayer(m));
+  if(polyLine){ map.removeLayer(polyLine); polyLine = null; }
+  polyPts = []; polyMarks = [];
 }
 function renderToolBtns(){
   const on = (id, c) => $(id).classList.toggle("on", c);
@@ -519,6 +541,7 @@ map.on("mouseup", e => {
   st(lang===1 ? "Rectangle ready. Download or search." : "选区完成。可直接下载或检索。");
 });
 map.on("click", e => {
+  if(rgMode === "vec" && tool === 0){ vecPickAt(e.latlng.lat, e.latlng.lng); return; }
   if(tool === 2){
     if(polyPts.length > 60) return;
     polyPts.push(e.latlng);
@@ -655,7 +678,7 @@ $("btn-dl").onclick = async () => {
   $("btn-dl").style.display = "block";
   $("btn-stop").style.display = "none";
   if(dlStopped){ st(T("st_stop") + done); return; }
-  zip.file("README.txt", "HD Map Downloader v4.1\r\nSource: " + srcName(s) +
+  zip.file("README.txt", "HD Map Downloader v4.2\r\nSource: " + srcName(s) +
     "\r\nLicense: " + s.license + "\r\nZoom: " + zmin + "-" + zmax +
     "\r\nTime: " + (t||"-") + "\r\nAuthor: xingguangyan0703@gmail.com\r\nPlease respect the source license.");
   st(T("st_packing"));
@@ -832,7 +855,7 @@ async function dlBands(f, names, col){
     }
     $("pbar-wrap").style.display = "none";
     if(done){
-      zip.file("README.txt", "HD Map Downloader v4.1 bands\r\nScene: " + f.id + "\r\nCollection: " + col + "\r\nAuthor: xingguangyan0703@gmail.com");
+      zip.file("README.txt", "HD Map Downloader v4.2 bands\r\nScene: " + f.id + "\r\nCollection: " + col + "\r\nAuthor: xingguangyan0703@gmail.com");
       const blob = await zip.generateAsync({type:"blob"});
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
@@ -938,12 +961,12 @@ async function showAdm(code, feature){
     onEachFeature: (f, l) => {
       const nm = (f.properties && f.properties.name) || code || "";
       l.bindTooltip(nm, {sticky:true});
-      l.on("click", () => {
+      l.on("click", (ev) => {
         const bb = l.getBounds();
         setSelBounds({s:bb.getSouth(), n:bb.getNorth(), w:bb.getWest(), e:bb.getEast()}, nm);
         admCur = f;
         if(rgMode === "vec"){
-          showRegionCard(f);
+          if(ev && ev.latlng) vecPickAt(ev.latlng.lat, ev.latlng.lng);
         } else {
           st(T("st_admfound") + nm + (lang===1 ? " - set as image region; vector mode lets you download the vector" : "（已设为影像范围；切到矢量模式可下载矢量）"));
         }
@@ -1064,7 +1087,7 @@ refreshAiInputs();
 renderZ();
 applySource();
 st(T("st_ready"));
-/* ================= v4.1: 模式 / 全部清除 / 区域卡片 ================= */
+/* ================= v4.2: 模式 / 全部清除 / 区域卡片 ================= */
 /* mode: "img" 影像模式(点矢量=设范围) "vec" 矢量模式(点矢量=选中下载) */
 let rgMode = "img";
 function renderModeBtns(){
@@ -1077,7 +1100,7 @@ renderModeBtns();
 
 /* 全部清除: 选区 + 矢量 + 足迹 + 场景 + 多边形点 */
 $("btn-clearall").onclick = () => {
-  clearSelArtifacts(); selBounds = null;
+  clearSelArtifacts(); tool = 0; renderToolBtns(); selBounds = null;
   if(admLayer){ map.removeLayer(admLayer); admLayer = null; }
   admCur = null;
   if(fpLayer){ map.removeLayer(fpLayer); fpLayer = null; }
@@ -1114,7 +1137,7 @@ $("rg-img").onclick = () => {
   if(selBounds){ st(lang===1 ? "Region set. Now search scenes or download tiles." : "已设为影像范围，可检索或下载。"); }
 };
 
-/* ================= v4.1: 中央搜索框 ================= */
+/* ================= v4.2: 中央搜索框 ================= */
 function doCenterSearch(q){
   if(!q) return;
   const s = SOURCES.find(x => x.name.indexOf(q) >= 0 || srcName(x).indexOf(q) >= 0 || x.id === q.toLowerCase());
@@ -1126,7 +1149,7 @@ function doCenterSearch(q){
 $("csearch-btn").onclick = () => doCenterSearch($("csearch-in").value.trim());
 $("csearch-in").addEventListener("keydown", e => { if(e.key === "Enter") doCenterSearch(e.target.value.trim()); });
 
-/* ================= v4.1: 数据中心 ================= */
+/* ================= v4.2: 数据中心 ================= */
 const DC_PLATS = [
   {id:"zenodo", cls:"plat-zenodo", name:"Zenodo",
    url:(q) => "https://zenodo.org/api/records?q=" + encodeURIComponent(q) + "&size=15",
@@ -1199,7 +1222,7 @@ async function dcSearch(){
   $("dc-status").textContent = lang===1 ? "done. more platforms need accounts (see note)" : "检索完成。更多平台需账号（见说明）";
 }
 
-/* ================= v4.1: GEE 数据集目录 ================= */
+/* ================= v4.2: GEE 数据集目录 ================= */
 const GEE_DS = [
  ["LANDSAT/LC09/C02/T1_L2","Landsat 9 Collection 2 L2 (30m, SR+热)","2022-01-01 至今"],
  ["LANDSAT/LC08/C02/T1_L2","Landsat 8 Collection 2 L2 (30m, SR+热)","2013-04-01 至今"],
@@ -1239,6 +1262,156 @@ $("gee-kw").addEventListener("input", () => renderGee($("gee-kw").value.trim()))
 $("gee-cancel").onclick = () => { $("m-gee").style.display = "none"; };
 $("gee-open").onclick = () => window.open("https://code.earthengine.google.com/", "_blank");
 
-/* ================= v4.1: i18n 补充 ================= */</script>
+/* ================= v4.2: 矢量点选下载（逆地理 + DataV 树） + 使用说明 ================= */
+let vecLock = 0;
+async function vecPickAt(lat, lng){
+  if(Date.now() - vecLock < 500) return;
+  vecLock = Date.now();
+  $("m-vec").style.display = "flex";
+  $("vec-loc").textContent = (lang===1 ? "Locating..." : "正在定位...");
+  $("vec-levels").innerHTML = "";
+  $("vec-status").textContent = "";
+  let a = null;
+  try{
+    const r = await fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=" + (+lat).toFixed(4) + "&longitude=" + (+lng).toFixed(4) + "&localityLanguage=" + (lang===1 ? "en" : "zh"));
+    if(r.ok) a = await r.json();
+  }catch(e){}
+  if(!a){
+    $("vec-loc").textContent = lang===1 ? "Reverse geocode failed. Use the admin search on the left." : "定位失败（网络问题），可改用左侧行政矢量搜索。";
+    return;
+  }
+  const cn = a.countryCode === "CN";
+  const names = [a.locality, a.city, a.principalSubdivision, a.countryName].filter(Boolean).join(" / ");
+  $("vec-loc").textContent = (lang===1 ? "Clicked: " : "已点击：") + names +
+    (cn ? "" : ("（" + (lang===1 ? "vector download covers China (DataV)" : "矢量下载仅支持中国（DataV）") + "）"));
+  const items = [];
+  if(cn) items.push({lv:lang===1?"Country":"国家", name:a.countryName, kind:"country"});
+  if(a.principalSubdivision) items.push({lv:lang===1?"Province":"省", name:a.principalSubdivision, kind:"prov"});
+  if(a.city) items.push({lv:lang===1?"City":"市", name:a.city, kind:"city"});
+  if(a.locality) items.push({lv:lang===1?"County/District":"县/区", name:a.locality, kind:"county"});
+  if(!items.length){
+    $("vec-loc").textContent = lang===1 ? "No admin info found at this point." : "该点未获取到行政区信息。";
+    return;
+  }
+  const ctx = {provName:a.principalSubdivision || "", cityName:a.city || ""};
+  for(const it of items){
+    const b = document.createElement("button");
+    b.className = "btn vbtn";
+    b.textContent = "【" + it.lv + "】" + it.name;
+    b.onclick = () => vecResolve(it, ctx);
+    $("vec-levels").appendChild(b);
+  }
+}
+$("vec-cancel").onclick = () => { $("m-vec").style.display = "none"; };
+
+const DVF = "https://geo.datav.aliyun.com/areas_v3/bound/";
+let cnProvFeats = null;
+async function provFeats(){
+  if(cnProvFeats) return cnProvFeats;
+  const r = await fetch(DVF + "100000_full.json");
+  if(!r.ok) throw new Error("HTTP " + r.status);
+  const j = await r.json();
+  cnProvFeats = (j.features || []).filter(f => f.properties && f.properties.level === "province");
+  return cnProvFeats;
+}
+const treeCache = {};
+async function treeOf(code){
+  if(treeCache[code]) return treeCache[code];
+  const r = await fetch(DVF + code + "_full.json");
+  if(!r.ok) throw new Error("HTTP " + r.status);
+  const j = await r.json();
+  treeCache[code] = (j.features || []).filter(f => f.properties && f.properties.adcode && String(f.properties.adcode) !== String(code));
+  return treeCache[code];
+}
+function findFeat(feats, name){
+  if(!name || !feats) return null;
+  let f = feats.find(x => x.properties.name === name);
+  if(f) return f;
+  f = feats.find(x => x.properties.name.indexOf(name) === 0 || name.indexOf(x.properties.name) === 0);
+  return f || null;
+}
+async function vecResolve(it, ctx){
+  $("vec-status").textContent = lang===1 ? "Loading boundary..." : "加载边界中…";
+  try{
+    let code = null;
+    if(it.kind === "country"){ code = "100000"; }
+    else{
+      const provs = await provFeats();
+      const pv = findFeat(provs, ctx.provName);
+      if(!pv) throw new Error(lang===1 ? "province not found" : "未找到省");
+      if(it.kind === "prov"){ code = pv.properties.adcode; }
+      else if(it.kind === "city"){
+        if(it.name === ctx.provName){ code = pv.properties.adcode; }
+        else{
+          const cities = await treeOf(pv.properties.adcode);
+          const f = findFeat(cities, it.name);
+          if(!f) throw new Error(lang===1 ? "city not found" : "未找到市");
+          code = f.properties.adcode;
+        }
+      } else {
+        let ct = null, cities = null;
+        if(ctx.cityName && ctx.cityName !== ctx.provName){
+          cities = await treeOf(pv.properties.adcode);
+          ct = findFeat(cities, ctx.cityName);
+        }
+        if(!ct){
+          const f = (cities || await treeOf(pv.properties.adcode)).find(x => x.properties.name === it.name);
+          if(!f) throw new Error(lang===1 ? "city/county lookup failed" : "未找到市/县");
+          code = f.properties.adcode;
+        } else {
+          code = ct.properties.adcode;
+        }
+      }
+    }
+    await dlBoundary(code, it.name);
+  }catch(e){
+    $("vec-status").textContent = (lang===1 ? "Failed: " : "失败：") + (e.message || "");
+  }
+}
+async function dlBoundary(code, name){
+  const r = await fetch(DVF + code + ".json");
+  if(!r.ok) throw new Error("HTTP " + r.status);
+  const j = await r.json();
+  const blob = new Blob([JSON.stringify(j)], {type:"application/geo+json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = (name + "_" + code + ".geojson").replace(/[\\/:*?"<>|]/g, "_");
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  if(admLayer) map.removeLayer(admLayer);
+  admLayer = L.geoJSON(j, {style:{color:"#58a6ff", weight:2, fillColor:"#58a6ff", fillOpacity:.08}, interactive:false}).addTo(map);
+  try{ map.fitBounds(admLayer.getBounds(), {padding:[30,30]}); }catch(e2){}
+  $("vec-status").textContent = (lang===1 ? "Saved " : "已保存 ") + name + "（" + code + "，GeoJSON）";
+  st((lang===1 ? "Vector saved: " : "矢量已保存：") + name);
+}
+
+/* 使用说明 */
+function renderHelp(){
+  const zh = [
+    "1. 选数据源：左侧从 20+ 数据源中选择（免 Key 源直接可用；天地图 / Planet 在下方填入 Key）。",
+    "2. 划定范围：框选（拖动）、多边形（单击加点、双击结束）、点选，或在行政矢量中按地名搜索。",
+    "3. 影像模式：点击行政区矢量即设为影像检索范围；矢量模式：点击地图任意位置，弹窗中选择下载 国家 / 省 / 市 / 县 的矢量边界（GeoJSON）。",
+    "4. 下载瓦片：设置缩放级别后点「下载选中瓦片 ZIP」。",
+    "5. 公开影像：左侧「公开影像检索」选 Sentinel-2 / Landsat 等数据集，确认时间范围与云量后检索，勾选波段下载（Sentinel-2 为 COG 直连）。",
+    "6. 数据中心：输入关键字检索 Zenodo / NASA Earthdata / Copernicus 公开数据；GEE 目录列出常用数据集（需 Google 账号）。",
+    "7. AI 助手：填入 OpenAI 兼容接口与 Key，用自然语言直接指挥下载（例：下载杭州市 2024-06 云量≤10% 的 Sentinel-2 B02/B03）。",
+    "8. 联系：xingguangyan0703@gmail.com · 打赏二维码在左下角「请作者喝杯咖啡」。"
+  ];
+  const en = [
+    "1. Pick a source on the left (free sources need no key; Tianditu / Planet need a key below).",
+    "2. Define a region: rectangle (drag), polygon (click vertices, double-click to finish), point, or search an admin region by name.",
+    "3. Image mode: click an admin vector to set it as the imagery region. Vector mode: click anywhere on the map and pick Country / Province / City / County boundary to download (GeoJSON).",
+    "4. Download tiles: set the zoom range, then press 'Download tiles ZIP'.",
+    "5. Open imagery: pick Sentinel-2 / Landsat in 'Open Imagery Search', confirm time range & cloud, search, check bands and download (Sentinel-2 COG direct).",
+    "6. Data Center: search Zenodo / NASA Earthdata / Copernicus; the GEE catalog lists common datasets (Google account needed).",
+    "7. AI assistant: fill in an OpenAI-compatible endpoint & key, then describe what you want in plain language.",
+    "8. Contact: xingguangyan0703@gmail.com - 'Buy me a coffee' QR at bottom-left."
+  ];
+  $("help-body").innerHTML = (lang===1 ? en : zh).map(t => "<div>" + t + "</div>").join("");
+}
+$("btn-help").onclick = () => { renderHelp(); $("m-help").style.display = "flex"; };
+$("help-cancel").onclick = () => { $("m-help").style.display = "none"; };
+
+/* ================= v4.2: i18n 补充 ================= */</script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-# HD 高清地图下载器 v4.1
+# HD 高清地图下载器 v4.2
 
 多源高清瓦片下载 · 行政矢量选区 · 公开影像(Sentinel/Landsat)波段检索下载 · AI 自然语言操作 · 数据中心检索 · 中英双语
 
@@ -6,7 +6,15 @@
 - 桌面版: 双击 `HDMapDownloader.exe` (Windows, Rust + egui, 内嵌中文字体不乱码)
 - 联系: xingguangyan0703@gmail.com
 
-## v4.1 功能
+## v4.2 新增
+
+- **矢量点选下载**: 矢量模式下直接点击地图任意位置，反向地理定位后弹出窗口，选择 国家 / 省 / 市 / 县(区) 四级行政边界，确认即下载该级 GeoJSON 矢量
+- **使用说明**: 地图右上角「❓ 使用说明」按钮，打开 8 步使用向导(中英双语)
+- **全部清除修复**: 多边形点与临时图层现在会被真正从地图移除(此前仅清除引用，界面残留)
+- **谷歌混合源修正**: 谷歌混合(影像+地名) 改用 mt0~3.google.com 并明确标注「需科学上网/镜像」
+- **Sentinel-2 无云镶嵌 2020**: EOX s2cloudless-2020 全球无云镶嵌(实测 z4-z12 稳定)
+
+## v4.1 功能(v4.0)
 
 1. **多源高清瓦片**: Esri / 谷歌卫星(需科学上网) / 高德卫星影像 / OpenStreetMap / CartoDB / OpenTopoMap / EOX Sentinel-2 无云镶嵌 / NASA GIBS Blue Marble / MODIS / VIIRS / HLS(Landsat, Sentinel-2) / 天地图(填 tk) / Planet(填 Key) / 自定义源
 2. **选区工具**: 矩形框选 / 多边形(≥3 点双击结束) / 点选(±0.005 度)
