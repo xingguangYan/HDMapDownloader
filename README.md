@@ -1,10 +1,17 @@
-# HD 高清地图下载器 v4.2
+# HD 高清地图下载器 v4.3
 
 多源高清瓦片下载 · 行政矢量选区 · 公开影像(Sentinel/Landsat)波段检索下载 · AI 自然语言操作 · 数据中心检索 · 中英双语
 
 - 网页版: https://xingguangyan.github.io/HDMapDownloader/ (打开 `web.html` 或 `index.html`)
 - 桌面版: 双击 `HDMapDownloader.exe` (Windows, Rust + egui, 内嵌中文字体不乱码)
 - 联系: xingguangyan0703@gmail.com
+
+## v4.3 新增
+
+- **栅格格式自选**: 下载影像时可选 瓦片包 PNG(ZIP) / 合并大图 PNG / 合并大图 JPEG / GeoTIFF(带 EPSG:4326 地理参考)；合并导出自动选取最高合适缩放级别(上限 576 块 / 6144px)
+- **矢量格式自选**: 行政矢量下载可选 GeoJSON / Shapefile(.shp+.shx+.dbf+.prj) / KML / CSV(含 WKT)，浏览器与桌面端均支持
+- **矢量弹窗自动关闭**: 选择 国家/省/市/县 后弹窗自动关闭并开始下载
+- **桌面端界面优化**: 分区标题着重显示、底部全局状态栏、格式下拉框、按钮标签随格式动态变化
 
 ## v4.2 新增
 

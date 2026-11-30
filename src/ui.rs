@@ -1,21 +1,46 @@
 //! 界面布局：顶栏 + 左侧控制面板 + 中央地图 + 右侧（场景/AI）（v4.0）
 use crate::adm::AdmFeature;
-use crate::app::App;
+use crate::app::{App, RasterFmt};
 use crate::donate;
 use crate::geo::LngLat;
 use crate::mapview;
 use crate::sources::SourceKind;
+use crate::vecfmt::VFmt;
 use eframe::egui;
 
 pub const EMAIL: &str = "xingguangyan0703@gmail.com";
+
+fn section_header(app: &App, ui: &mut egui::Ui, zh: &str, en: &str) {
+    ui.add_space(8.0);
+    ui.label(egui::RichText::new(app.tr(zh, en)).strong().color(egui::Color32::from_rgb(0x58, 0xa6, 0xff)));
+    ui.separator();
+}
+
+fn rfmt_name(app: &App, v: RasterFmt) -> String {
+    match v {
+        RasterFmt::Zip => app.tr("瓦片包 PNG (ZIP)", "Tiles PNG (ZIP)"),
+        RasterFmt::Png => app.tr("合并大图 PNG", "Merged PNG"),
+        RasterFmt::Jpg => app.tr("合并大图 JPEG", "Merged JPEG"),
+        RasterFmt::Tif => app.tr("GeoTIFF (带地理参考)", "GeoTIFF (georeferenced)"),
+    }
+}
+
+fn vfmt_name(app: &App, v: VFmt) -> String {
+    match v {
+        VFmt::GeoJson => "GeoJSON".into(),
+        VFmt::Shp => "Shapefile (.shp)".into(),
+        VFmt::Kml => "KML".into(),
+        VFmt::Csv => app.tr("CSV (含 WKT)", "CSV (with WKT)"),
+    }
+}
 
 pub fn ui(app: &mut App, ctx: &egui::Context) {
     egui::TopBottomPanel::top("top").show(ctx, |ui| {
         ui.horizontal(|ui| {
             ui.heading(if matches!(app.lang, crate::i18n::Lang::En) {
-                "HD Map Downloader v4.2"
+                "HD Map Downloader v4.3"
             } else {
-                "HD 高清地图下载器 v4.2"
+                "HD 高清地图下载器 v4.3"
             });
             ui.separator();
             ui.label(format!("{}: {}", app.tr("当前源", "Source"), app.active_name()));
@@ -29,6 +54,16 @@ pub fn ui(app: &mut App, ctx: &egui::Context) {
                     app.save_config();
                 }
                 ui.label(egui::RichText::new(format!("{EMAIL}")).small().weak());
+            });
+        });
+    });
+
+    // v4.3: 全局状态栏（始终可见）
+    egui::TopBottomPanel::bottom("statusbar").show(ctx, |ui| {
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new(&app.status).small());
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.label(egui::RichText::new(app.tr("HD高清地图下载器 v4.3", "HD Map Downloader v4.3")).small().weak());
             });
         });
     });
@@ -184,7 +219,7 @@ fn tool_section(app: &mut App, ui: &mut egui::Ui) {
         }
         if ui.selectable_label(app.rg_mode == 1, app.tr("⬠ 矢量模式", "⬠ Vector mode")).clicked() {
             app.rg_mode = 1;
-            app.status = app.tr("矢量模式：点矢量选中后下载 GeoJSON", "Vector mode: click vector then download GeoJSON");
+            app.status = app.tr("矢量模式：点矢量选中后下载矢量（可选 GeoJSON / SHP / KML / CSV）", "Vector mode: click a vector, then download it (GeoJSON / SHP / KML / CSV)");
         }
     });
     ui.horizontal(|ui| {
@@ -232,13 +267,23 @@ fn adm_section(app: &mut App, ui: &mut egui::Ui) {
         if ui.button(app.tr("定位并载入矢量", "Locate & load")).clicked() {
             app.adm_find();
         }
-        if ui.button(app.tr("下载当前矢量", "Download GeoJSON")).clicked() {
-            match app.adm_save_geojson() {
-                Ok(p) => app.status = format!("{}: {}", app.tr("矢量已保存", "GeoJSON saved"), p.display()),
+        if ui.button(format!("{} ({})", app.tr("下载当前矢量", "Download vector"), app.vfmt.name())).clicked() {
+            match app.adm_save() {
+                Ok(p) => app.status = format!("{} ({}) {}", app.tr("矢量已保存", "Vector saved"), app.vfmt.name(), p.display()),
                 Err(e) => app.status = e,
             }
         }
     });
+    let mut vv = app.vfmt;
+    egui::ComboBox::from_label(app.tr("矢量格式", "Vector format"))
+        .selected_text(vfmt_name(app, vv))
+        .show_ui(ui, |ui| {
+            ui.selectable_value(&mut vv, VFmt::GeoJson, "GeoJSON");
+            ui.selectable_value(&mut vv, VFmt::Shp, "Shapefile (.shp)");
+            ui.selectable_value(&mut vv, VFmt::Kml, "KML");
+            ui.selectable_value(&mut vv, VFmt::Csv, app.tr("CSV (含 WKT)", "CSV (with WKT)"));
+        });
+    app.vfmt = vv;
     if app.adm_loading {
         ui.label(egui::RichText::new(app.tr("检索中 ...", "Searching ...")).small());
     }
@@ -307,6 +352,20 @@ fn download_section(app: &mut App, ui: &mut egui::Ui, ctx: &egui::Context) {
     }
     ui.label(format!("{}: {}", app.tr("预计瓦片数", "Estimated tiles"), app.estimate()));
 
+    let mut rr = app.rfmt;
+    egui::ComboBox::from_label(app.tr("栅格格式", "Raster format"))
+        .selected_text(rfmt_name(app, rr))
+        .show_ui(ui, |ui| {
+            ui.selectable_value(&mut rr, RasterFmt::Zip, app.tr("瓦片包 PNG (ZIP)", "Tiles PNG (ZIP)"));
+            ui.selectable_value(&mut rr, RasterFmt::Png, app.tr("合并大图 PNG", "Merged PNG"));
+            ui.selectable_value(&mut rr, RasterFmt::Jpg, app.tr("合并大图 JPEG", "Merged JPEG"));
+            ui.selectable_value(&mut rr, RasterFmt::Tif, app.tr("GeoTIFF (带地理参考)", "GeoTIFF (georeferenced)"));
+        });
+    app.rfmt = rr;
+    if rr != RasterFmt::Zip {
+        ui.label(egui::RichText::new(app.tr("合并导出上限 576 块瓦片 / 6144px 边，自动选取最高合适缩放级别", "Merged export capped at 576 tiles / 6144px side; highest fitting zoom is used")).small().weak());
+    }
+
     ui.horizontal(|ui| {
         if ui.add_enabled(!app.progress.running, egui::Button::new(app.tr("开始下载", "Start download"))).clicked() {
             app.start_download(ctx);
@@ -336,10 +395,10 @@ fn download_section(app: &mut App, ui: &mut egui::Ui, ctx: &egui::Context) {
 
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        if ui.button(app.tr("导出已下载瓦片为 ZIP", "Export tiles as ZIP")).clicked() {
-            match app.export_zip() {
+        if ui.button(format!("{} ({})", app.tr("导出已下载瓦片", "Export downloaded tiles"), rfmt_name(app, app.rfmt))).clicked() {
+            match app.export_out() {
                 Ok(path) => {
-                    app.status = format!("{}: {}", app.tr("已导出 ZIP", "ZIP exported"), path.display());
+                    app.status = format!("{}: {}", app.tr("已导出", "Exported"), path.display());
                     app.last_zip = Some(path.display().to_string());
                 }
                 Err(e) => app.status = format!("{}: {e}", app.tr("导出失败", "Export failed")),

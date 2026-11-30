@@ -1,3 +1,13 @@
+# HD Map Downloader v4.3
+
+## v4.3 更新
+
+- **栅格格式自选**: ZIP 瓦片包 / 合并 PNG / JPEG / GeoTIFF(EPSG:4326, 自写编码器, PIL/pyshp 校验通过)
+- **矢量格式自选**: GeoJSON / Shapefile(shp+shx+dbf+prj 打包 zip) / KML / CSV(含 WKT, UTF-8 BOM)
+- **矢量弹窗自动关闭**: 选择下载级别后自动关闭弹窗
+- **桌面端界面优化**: 分区标题、底部状态栏、格式下拉框、动态按钮标签；内嵌中文字体不乱码
+- **SHP 修正**: SHX 记录偏移改为 16 位字单位(100 字节 = 50 字)，QGIS/pyshp 读取正常
+
 # HD Map Downloader v4.2
 
 ## v4.2 更新

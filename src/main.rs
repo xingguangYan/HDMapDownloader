@@ -1,4 +1,4 @@
-//! HD 高清地图下载器 v4.2 —— 桌面端入口
+//! HD 高清地图下载器 v4.3 —— 桌面端入口
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod adm;
@@ -13,6 +13,7 @@ mod mapview;
 mod sources;
 mod stac;
 mod ui;
+mod vecfmt;
 
 use eframe::egui;
 

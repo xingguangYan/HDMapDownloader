@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HD高清地图下载器 v4.2</title>
+<title>HD高清地图下载器 v4.3</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -99,6 +99,8 @@ input[type=range]{flex:1;padding:0}
 #csearch .btn{max-width:44px}
 .dc-item{border:1px solid #242f3f;border-radius:8px;padding:8px;margin-bottom:6px;font-size:11.5px;background:#151d2a}
 .dc-item .t{font-weight:600;line-height:1.4}
+.fmt-sel{flex:1;background:#101826;color:#dbe4f0;border:1px solid #242f3f;border-radius:8px;padding:5px 8px;font-size:11.5px;outline:none}
+.fmt-sel option{background:#101826;color:#dbe4f0}
 .dc-item .m{color:#7d8b9a;margin-top:3px;line-height:1.5}
 .dc-item .plat{font-size:9.5px;border-radius:5px;padding:1px 6px;margin-right:6px}
 .plat-zenodo{background:#14233f;color:#58a6ff}.plat-copernicus{background:#12351f;color:#3fb950}.plat-cmr{background:#3a2c14;color:#f0b35e}
@@ -109,7 +111,7 @@ input[type=range]{flex:1;padding:0}
 </head>
 <body>
 <div id="topbar">
-  <div class="brand"><h1 data-i18n="t_title">HD 高清地图下载器</h1><span class="ver">v4.2</span></div>
+  <div class="brand"><h1 data-i18n="t_title">HD 高清地图下载器</h1><span class="ver">v4.3</span></div>
   <div class="sp"></div>
   <button class="btn" id="btn-lang" style="max-width:90px">EN</button>
 </div>
@@ -133,6 +135,14 @@ input[type=range]{flex:1;padding:0}
       <div class="row">
         <button class="btn" id="btn-dl">⬇ <span data-i18n="t_dl">下载选中瓦片 ZIP</span></button>
         <button class="btn stop" id="btn-stop">■ <span data-i18n="t_stop">停止</span></button>
+      <div class="row">
+        <span style="font-size:11px;min-width:44px" data-i18n="t_rfmt">栅格格式</span>
+        <select id="sel-rfmt" class="fmt-sel">
+          <option value="zip" data-i18n="t_f_zip">瓦片包 PNG (ZIP)</option>
+          <option value="png" data-i18n="t_f_png">合并大图 PNG</option>
+          <option value="jpg" data-i18n="t_f_jpg">合并大图 JPEG</option>
+          <option value="tif" data-i18n="t_f_tif">GeoTIFF (带地理参考)</option>
+        </select>
       </div>
     </div>
     <div class="sect">
@@ -161,6 +171,15 @@ input[type=range]{flex:1;padding:0}
       <div class="hd" data-i18n="t_adm">行政矢量</div>
       <div class="row"><input id="adm-kw" placeholder="国家/省/市/县名，如 浙江 / 杭州 / 西湖"></div>
       <div class="row"><button class="btn" id="btn-adm">定位并载入矢量</button><button class="btn" id="btn-adm-dl">下载矢量</button></div>
+      <div class="row">
+        <span style="font-size:11px;min-width:44px" data-i18n="t_vfmt">矢量格式</span>
+        <select id="sel-vfmt" class="fmt-sel">
+          <option value="geojson" data-i18n="t_f_geojson">GeoJSON</option>
+          <option value="shp" data-i18n="t_f_shp">Shapefile (.shp)</option>
+          <option value="kml" data-i18n="t_f_kml">KML</option>
+          <option value="csv" data-i18n="t_f_csv">CSV (含 WKT)</option>
+        </select>
+      </div>
       <div class="note" data-i18n="t_admnote">DataV 行政区划：国家/省/市/县边界，点击地图要素可选区。</div>
     </div>
     <div class="sect">
@@ -284,7 +303,7 @@ const LANG = {
  t_title:["HD 高清地图下载器","HD Map Downloader"],
  t_tool:["选择工具","Selection Tools"], t_box:["框选","Rectangle"],
  t_poly:["多边形","Polygon"], t_point:["点选","Point"], t_clear:["清除选区","Clear"],
- t_dl:["下载选中瓦片 ZIP","Download tiles ZIP"], t_stop:["停止","Stop"],
+ t_dl:["下载选中瓦片","Download tiles"], t_stop:["停止","Stop"],
  t_src:["地图数据源","Map Sources"], t_custom:["接入自定义源(登录后)","Add custom source (post-login)"],
  t_time:["时间范围","Time Range"], t_applytime:["应用时间范围","Apply Time Range"],
  t_timenote:["GIBS 时间序列源按日期加载；影像检索会先提示选择时间。","GIBS layers load by date; imagery search prompts for time first."],
@@ -297,6 +316,11 @@ const LANG = {
  t_mt:["检索前：选择时间范围","Before search: pick a time range"], t_from:["开始","From"], t_to:["结束","To"],
  t_start:["开始检索","Start Search"], t_cancel:["取消","Cancel"],
  t_help:["使用说明","Help"], t_helptitle:["使用说明","Help"], t_vecpick:["选择要下载的矢量边界","Pick a boundary to download"],
+ t_rfmt:["栅格格式","Raster format"], t_vfmt:["矢量格式","Vector format"],
+ t_f_zip:["瓦片包 PNG (ZIP)","Tiles PNG (ZIP)"], t_f_png:["合并大图 PNG","Merged PNG"],
+ t_f_jpg:["合并大图 JPEG","Merged JPEG"], t_f_tif:["GeoTIFF (带地理参考)","GeoTIFF (georeferenced)"],
+ t_f_geojson:["GeoJSON","GeoJSON"], t_f_shp:["Shapefile (.shp)","Shapefile (.shp)"],
+ t_f_kml:["KML","KML"], t_f_csv:["CSV (含 WKT)","CSV (with WKT)"],
  t_ms:["接入自定义地图源（登录后接入）","Add custom map source (post-login)"], t_connect:["接入","Connect"],
  t_modeimg:["影像模式","Image mode"], t_modevec:["矢量模式","Vector mode"], t_clearall:["全部清除","Clear all"],
  t_dc:["数据中心搜索","Data center search"], t_gee:["GEE 数据集目录","Google Earth Engine catalog"],
@@ -317,7 +341,7 @@ const LANG = {
  st_toobig:["范围过大（ 块瓦片），请缩小区域或降低级别","Area too large ( tiles). Shrink it or lower zoom."],
  st_dlready:["开始下载 ","Downloading "], st_prog:["进度","Progress"], st_ok:["成功","ok"], st_fail:["失败","failed"],
  st_stop:["已停止。成功 ","Stopped. ok "], st_packing:["打包中 ...","Zipping ..."],
- st_done:["完成！ZIP 已保存到浏览器下载目录","Done! ZIP saved to your downloads"],
+ st_done:["完成！文件已保存到浏览器下载目录","Done! File saved to your downloads"],
  st_searching:["检索中 ...","Searching ..."], st_noresult:["该范围/时间/云量内没有场景","No scenes in this region/time/cloud range"],
  st_searchdone:["检索完成","Search done"], st_pickband:["请先勾选要下载的波段","Check at least one band first"],
  st_admfound:["命中行政区：","Matched admin region: "], st_admmiss:["未找到该行政区，试试 浙江省正确名称或 6 位 adcode","No such region. Try exact name or a 6-digit adcode"],
@@ -332,7 +356,7 @@ function applyI18n(){
     const v = LANG[el.getAttribute("data-i18n")]; if(v) el.textContent = v[lang];
   });
   $("btn-lang").textContent = lang===0 ? "EN" : "中文";
-  document.title = T("t_title") + " v4.2";
+ document.title = T("t_title") + " v4.3";
   renderSources(); renderToolBtns(); renderCollections();
 }
 
@@ -607,6 +631,279 @@ function updateEst(){
 /* ---------- time ---------- */
 $("btn-apply-time").onclick = () => { applySource(); st((lang===1?"Time range applied: ":"已按时间重载：") + $("date-start").value + " ~ " + $("date-end").value); };
 
+/**** ---------- v4.3: format converters & merged raster ---------- ****/
+function featOf(j){ return (j && j.type==="FeatureCollection" && j.features && j.features[0]) || j; }
+function geomOf(f){ return f && (f.geometry || (f.type==="Geometry" ? f : null)); }
+function saveBlobExt(blob, name){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => { try{ URL.revokeObjectURL(a.href); }catch(e){} }, 6000);
+}
+function escXml(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function geojsonToKML(f, docName){
+  const ring = r => r.map(c => c.join(",")).join(" ");
+  function onePoly(p){
+    const outer = "<outerBoundaryIs><LinearRing><coordinates>" + ring(p[0]) + "</coordinates></LinearRing></outerBoundaryIs>";
+    const inner = p.slice(1).map(r => "<innerBoundaryIs><LinearRing><coordinates>" + ring(r) + "</coordinates></LinearRing></innerBoundaryIs>").join("");
+    return "<Polygon>" + outer + inner + "</Polygon>";
+  }
+  const polys = g => {
+    if(!g) return "";
+    if(g.type === "Polygon") return onePoly(g.coordinates);
+    if(g.type === "MultiPolygon") return g.coordinates.map(onePoly).join("");
+    if(g.type === "LineString") return "<LineString><coordinates>" + ring(g.coordinates) + "</coordinates></LineString>";
+    if(g.type === "Point") return "<Point><coordinates>" + g.coordinates.join(",") + "</coordinates></Point>";
+    return "";
+  };
+  const props = (f && f.properties) || {};
+  return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
+    "<kml xmlns=\"http://www.opengis.net/kml/2.2\"><Document><name>" + escXml(docName || props.name || "region") + "</name>" +
+    "<Placemark><name>" + escXml(props.name || docName || "region") + "</name>" + polys(geomOf(f)) + "</Placemark></Document></kml>";
+}
+function wktRing(r){ return "(" + r.map(c => c[0] + " " + c[1]).join(",") + ")"; }
+function wktGeom(g){
+  if(!g) return "";
+  if(g.type === "Polygon") return "POLYGON(" + g.coordinates.map(wktRing).join(",") + ")";
+  if(g.type === "MultiPolygon") return "MULTIPOLYGON(" + g.coordinates.map(p => "(" + p.map(wktRing).join(",") + ")").join(",") + ")";
+  if(g.type === "LineString") return "LINESTRING(" + g.coordinates.map(c => c[0] + " " + c[1]).join(",") + ")";
+  if(g.type === "Point") return "POINT(" + g.coordinates[0] + " " + g.coordinates[1] + ")";
+  return "";
+}
+function csvCell(v){ v = String(v==null?"":v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g,'""') + '"' : v; }
+function geojsonToCSV(f, code){
+  const p = (f && f.properties) || {};
+  const row = [p.name || "", p.adcode || (code||""), wktGeom(geomOf(f))];
+  return "name,adcode,WKT\r\n" + row.map(csvCell).join(",");
+}
+function shpRings(g){
+  if(!g) return null;
+  if(g.type === "Polygon") return [g.coordinates];
+  if(g.type === "MultiPolygon") return g.coordinates.slice();
+  return null;
+}
+function ringArea(r){ let a = 0; for(let i = 0; i < r.length - 1; i++) a += r[i][0]*r[i+1][1] - r[i+1][0]*r[i][1]; return a/2; }
+function toCW(r){ return ringArea(r) < 0 ? r : r.slice().reverse(); }
+function toCCW(r){ return ringArea(r) > 0 ? r : r.slice().reverse(); }
+function wfix2(d, off, v, len){
+  v = String(v == null ? "" : v);
+  if(v.length > len) v = v.slice(0, len);
+  for(let i = 0; i < len; i++){ const ch = i < v.length ? v.charCodeAt(i) : 0x20; d.setUint8(off + i, ch > 255 ? 0x3F : ch); }
+  return len;
+}
+function geojsonToShp(f){
+  const rings2 = shpRings(geomOf(f));
+  if(!rings2) return null;
+  const rings = [];
+  rings2.forEach(poly => {
+    rings.push(toCW(poly[0]).slice());
+    for(let i = 1; i < poly.length; i++) rings.push(toCCW(poly[i]).slice());
+  });
+  rings.forEach(r => { if(r.length < 2 || r[0][0] !== r[r.length-1][0] || r[0][1] !== r[r.length-1][1]) r.push([r[0][0], r[0][1]]); });
+  let npts = 0; rings.forEach(r => npts += r.length);
+  let xmin = 1e18, ymin = 1e18, xmax = -1e18, ymax = -1e18;
+  rings.forEach(r => r.forEach(c => { xmin = Math.min(xmin, c[0]); xmax = Math.max(xmax, c[0]); ymin = Math.min(ymin, c[1]); ymax = Math.max(ymax, c[1]); }));
+  const recLen = 44 + 4*rings.length + 16*npts;
+  const shp = new ArrayBuffer(100 + 8 + recLen);
+  const dv = new DataView(shp);
+  function i32be(o, v){ dv.setInt32(o, v, false); }
+  function i32le(o, v){ dv.setInt32(o, v, true); }
+  function f64le(o, v){ dv.setFloat64(o, v, true); }
+  i32be(0, 9994);
+  i32be(24, (100 + 8 + recLen) / 2);
+  i32le(28, 1000);
+  i32le(32, 5);
+  f64le(36, xmin); f64le(44, ymin); f64le(52, xmax); f64le(60, ymax);
+  let p = 100;
+  i32be(p, 1); i32be(p + 4, recLen / 2); p += 8;
+  i32le(p, 5); p += 4;
+  f64le(p, xmin); f64le(p + 8, ymin); f64le(p + 16, xmax); f64le(p + 24, ymax); p += 32;
+  i32le(p, rings.length); i32le(p + 4, npts); p += 8;
+  let off = 0;
+  rings.forEach(r => { i32le(p, off); p += 4; off += r.length; });
+  rings.forEach(r => r.forEach(c => { f64le(p, c[0]); f64le(p + 8, c[1]); p += 16; }));
+  const shx = new ArrayBuffer(100 + 8);
+  const dvx = new DataView(shx);
+  dvx.setInt32(0, 9994, false);
+  dvx.setInt32(24, (100 + 8) / 2, false);
+  dvx.setInt32(28, 1000, true);
+  dvx.setInt32(32, 5, true);
+  dvx.setFloat64(36, xmin, true); dvx.setFloat64(44, ymin, true);
+  dvx.setFloat64(52, xmax, true); dvx.setFloat64(60, ymax, true);
+  dvx.setInt32(100, 50, false); dvx.setInt32(104, recLen / 2, false);
+  const p2 = (f && f.properties) || {};
+  const name = (p2.name || "").toString().slice(0, 40);
+  const adcode = (p2.adcode || "").toString().slice(0, 12);
+  const fields = [{n:"name", t:"C", l:40}, {n:"adcode", t:"C", l:12}];
+  const recSize = 1 + fields.reduce((a, f2) => a + f2.l, 0);
+  const hdrLen = 32 + 32 * fields.length + 1;
+  const dbfN = hdrLen + recSize + 1;
+  const dbf = new ArrayBuffer(dbfN);
+  const d = new DataView(dbf);
+  const now = new Date();
+  d.setUint8(0, 0x03);
+  d.setUint8(1, now.getFullYear() - 1900); d.setUint8(2, now.getMonth() + 1); d.setUint8(3, now.getDate());
+  d.setInt32(4, 1, true); d.setInt16(8, hdrLen, true); d.setInt16(10, recSize, true);
+  let q = 32;
+  fields.forEach(fl => {
+    for(let i = 0; i < 11; i++) d.setUint8(q + i, i < fl.n.length ? fl.n.charCodeAt(i) : 0);
+    d.setUint8(q + 11, fl.t.charCodeAt(0));
+    d.setUint8(q + 16, fl.l); d.setUint8(q + 17, 0);
+    q += 32;
+  });
+  d.setUint8(q, 0x0D);
+  let r2 = hdrLen;
+  d.setUint8(r2, 0x20); r2++;
+  r2 += wfix2(d, r2, name, 40);
+  r2 += wfix2(d, r2, adcode, 12);
+  d.setUint8(r2, 0x1A);
+  return {shp: new Uint8Array(shp), shx: new Uint8Array(shx), dbf: new Uint8Array(dbf)};
+}
+const PRJ4326 = "GEOGCS[\"GCS_WGS_1984\",DATUM[\"D_WGS_1984\",SPHEROID[\"WGS_1984\",6378137.0,298.257223563]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]]";
+function saveVector(name, json, code){
+  const fmt = $("sel-vfmt") ? $("sel-vfmt").value : "geojson";
+  const base = (name + "_" + (code || "")).replace(/[\\/:*?"<>|]/g, "_").replace(/_+$/, "");
+  const f = featOf(json);
+  if(fmt === "kml"){ saveBlobExt(new Blob([geojsonToKML(f, name)], {type:"application/vnd.google-earth.kml+xml"}), base + ".kml"); return fmt; }
+  if(fmt === "csv"){ saveBlobExt(new Blob(["\uFEFF" + geojsonToCSV(f, code)], {type:"text/csv;charset=utf-8"}), base + ".csv"); return fmt; }
+  if(fmt === "shp"){
+    const parts = geojsonToShp(f);
+    if(parts){
+      const zip = new JSZip();
+      zip.file(base + ".shp", parts.shp);
+      zip.file(base + ".shx", parts.shx);
+      zip.file(base + ".dbf", parts.dbf);
+      zip.file(base + ".prj", PRJ4326);
+      zip.generateAsync({type:"blob"}).then(b => saveBlobExt(b, base + ".zip"));
+      return fmt;
+    }
+    saveBlobExt(new Blob([JSON.stringify(json)], {type:"application/geo+json"}), base + ".geojson");
+    return "geojson";
+  }
+  saveBlobExt(new Blob([JSON.stringify(json)], {type:"application/geo+json"}), base + ".geojson");
+  return "geojson";
+}
+function encodeGeoTIFF(rgba, W, H, west, north, dx){
+  const n = W * H * 3;
+  const numTags = 13;
+  const ifdBytes = 2 + 12 * numTags + 4;
+  const bpsOff = 8 + ifdBytes;
+  const psOff = bpsOff + 6;
+  const tpOff = psOff + 24;
+  const gkOff = tpOff + 48;
+  const dataOff = gkOff + 24;
+  const buf = new ArrayBuffer(dataOff + n);
+  const dv = new DataView(buf);
+  const u8 = new Uint8Array(buf);
+  dv.setUint16(0, 0x4949, true);
+  dv.setUint16(2, 42, true);
+  dv.setUint32(4, 8, true);
+  let p = 8;
+  dv.setUint16(p, numTags, true); p += 2;
+  const tag = (t, ty, c, v) => { dv.setUint16(p, t, true); dv.setUint16(p + 2, ty, true); dv.setUint32(p + 4, c, true); dv.setUint32(p + 8, v, true); p += 12; };
+  tag(256, 3, 1, W);
+  tag(257, 3, 1, H);
+  tag(258, 3, 3, bpsOff);
+  tag(259, 3, 1, 1);
+  tag(262, 3, 1, 2);
+  tag(273, 4, 1, dataOff);
+  tag(277, 3, 1, 3);
+  tag(278, 3, 1, H);
+  tag(279, 4, 1, n);
+  tag(284, 3, 1, 1);
+  tag(33550, 12, 3, psOff);
+  tag(33922, 12, 6, tpOff);
+  tag(34735, 3, 12, gkOff);
+  dv.setUint32(p, 0, true);
+  dv.setUint16(bpsOff, 8, true); dv.setUint16(bpsOff + 2, 8, true); dv.setUint16(bpsOff + 4, 8, true);
+  const f64 = (o, arr) => { for(let i = 0; i < arr.length; i++) dv.setFloat64(o + i * 8, arr[i], true); };
+  f64(psOff, [dx, dx, 1]);
+  f64(tpOff, [0, 0, 0, west + dx / 2, north - dx / 2, 0]);
+  const gk = [1, 1, 0, 2, 1024, 0, 1, 2, 2048, 0, 1, 4326];
+  for(let i = 0; i < gk.length; i++) dv.setUint16(gkOff + i * 2, gk[i], true);
+  let q = dataOff;
+  const np = W * H;
+  for(let i = 0; i < np; i++){ u8[q++] = rgba[i * 4]; u8[q++] = rgba[i * 4 + 1]; u8[q++] = rgba[i * 4 + 2]; }
+  return buf;
+}
+function chooseMergedZ(b){
+  const MAXSIDE = 6144, MAXTILES = 576;
+  let z = Math.min(zmax, curSrc.max || 19);
+  const minZ = Math.min(zmin, z);
+  while(z > minZ){
+    const t = tilesInZ(z, b);
+    const xs = t.map(j => j[1]), ys = t.map(j => j[2]);
+    const cols = Math.max.apply(null, xs) - Math.min.apply(null, xs) + 1;
+    const rows = Math.max.apply(null, ys) - Math.min.apply(null, ys) + 1;
+    if(t.length <= MAXTILES && cols * 256 <= MAXSIDE && rows * 256 <= MAXSIDE) break;
+    z--;
+  }
+  return z;
+}
+function tileUrlOf(s, z, x, y){
+  if(s.kind === "wms"){
+    const n2 = Math.pow(2, z);
+    const wx = x / n2 * 360 - 180, ex = (x + 1) / n2 * 360 - 180;
+    const wy = 180 - (360 * Math.atan(Math.exp(Math.PI * (1 - 2 * y / n2)))) / Math.PI;
+    const ey = 180 - (360 * Math.atan(Math.exp(Math.PI * (1 - 2 * (y + 1) / n2)))) / Math.PI;
+    const R = 6378137, m = d => d * Math.PI / 180;
+    return s.url + "?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=" + s.layers +
+      "&CRS=EPSG:3857&BBOX=" + R * m(wx) + "," + R * m(ey) + "," + R * m(ex) + "," + R * m(wy) +
+      "&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg" + (s.time && $("date-start").value ? "&TIME=" + $("date-start").value : "");
+  }
+  return tileUrlFor(s, z, x, y);
+}
+async function dlMerged(){
+  const s = curSrc;
+  const z = chooseMergedZ(selBounds);
+  const jobs = tilesInZ(z, selBounds);
+  if(jobs.length === 0){ st(lang === 1 ? "No tiles in range" : "范围内没有瓦片"); return; }
+  const xs = jobs.map(j => j[1]), ys = jobs.map(j => j[2]);
+  const x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs);
+  const y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+  const W = (x1 - x0 + 1) * 256, H = (y1 - y0 + 1) * 256;
+  const fmt = $("sel-rfmt").value;
+  $("btn-dl").style.display = "none"; $("btn-stop").style.display = "block";
+  $("pbar-wrap").style.display = "block"; $("pbar").style.width = "0%";
+  dlStopped = false;
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d");
+  let done = 0, fail = 0; const total = jobs.length;
+  st(T("st_dlready") + total + (lang === 1 ? " tiles @ z" : " 块瓦片 @ z") + z + " -> " + W + "x" + H + "px");
+  async function drawOne(j){
+    if(dlStopped) return;
+    const b = await fetchTile(tileUrlOf(s, j[0], j[1], j[2]));
+    if(b){
+      try{ const bmp = await createImageBitmap(b); ctx.drawImage(bmp, (j[1] - x0) * 256, (j[2] - y0) * 256); if(bmp.close) bmp.close(); done++; }
+      catch(e){ fail++; }
+    } else fail++;
+    const pc = Math.round((done + fail) / total * 100);
+    $("pbar").style.width = pc + "%";
+    st(T("st_prog") + " " + (done + fail) + "/" + total + " - " + T("st_ok") + " " + done + " - " + T("st_fail") + " " + fail);
+  }
+  const CONC = 8; let idx = 0;
+  async function worker(){ while(idx < jobs.length && !dlStopped){ const j = jobs[idx++]; await drawOne(j); } }
+  const ws = []; for(let i = 0; i < CONC; i++) ws.push(worker());
+  await Promise.all(ws);
+  $("btn-dl").style.display = "block"; $("btn-stop").style.display = "none";
+  if(dlStopped){ st(T("st_stop") + done); return; }
+  const fname = "HDMap_" + s.id + "_z" + z;
+  if(fmt === "png" || fmt === "jpg"){
+    cv.toBlob(b => { saveBlobExt(b, fname + (fmt === "png" ? ".png" : ".jpg")); st(T("st_done")); }, fmt === "png" ? "image/png" : "image/jpeg", 0.95);
+    return;
+  }
+  if(fmt === "tif"){
+    st(lang === 1 ? "Encoding GeoTIFF ..." : "正在编码 GeoTIFF ...");
+    const data = ctx.getImageData(0, 0, W, H).data;
+    const n2 = Math.pow(2, z);
+    const west = x0 / n2 * 360 - 180;
+    const north = 180 - (360 * Math.atan(Math.exp(Math.PI * (1 - 2 * y0 / n2)))) / Math.PI;
+    const dx = 360 / (n2 * 256);
+    saveBlobExt(new Blob([encodeGeoTIFF(data, W, H, west, north, dx)], {type:"image/tiff"}), fname + ".tif");
+    st(T("st_done"));
+  }
+}
+
 /* ---------- tile download ---------- */
 async function fetchTile(url){
   try{
@@ -624,7 +921,7 @@ function bbProj(wx, ey, ex, wy){
   const y2 = R*Math.log(Math.tan(Math.PI/4 + m(ey)/2));
   return x1 + "," + y2 + "," + x2 + "," + y1;
 }
-$("btn-dl").onclick = async () => {
+async function dlTilesZip(){
   if(!selBounds){ st(T("st_needbox")); return; }
   const s = curSrc;
   if(!s.free && !(keys[s.id]||"").length){ st(T("st_needkey")); return; }
@@ -678,7 +975,7 @@ $("btn-dl").onclick = async () => {
   $("btn-dl").style.display = "block";
   $("btn-stop").style.display = "none";
   if(dlStopped){ st(T("st_stop") + done); return; }
-  zip.file("README.txt", "HD Map Downloader v4.2\r\nSource: " + srcName(s) +
+  zip.file("README.txt", "HD Map Downloader v4.3\r\nSource: " + srcName(s) +
     "\r\nLicense: " + s.license + "\r\nZoom: " + zmin + "-" + zmax +
     "\r\nTime: " + (t||"-") + "\r\nAuthor: xingguangyan0703@gmail.com\r\nPlease respect the source license.");
   st(T("st_packing"));
@@ -688,7 +985,8 @@ $("btn-dl").onclick = async () => {
   a.download = "HDMap_" + s.id + "_z" + zmin + "-" + zmax + ".zip";
   a.click();
   st(T("st_done") + " - " + T("st_ok") + " " + done + " - " + T("st_fail") + " " + fail);
-};
+}
+$("btn-dl").onclick = async () => { if($("sel-rfmt") && $("sel-rfmt").value !== "zip"){ await dlMerged(); return; } await dlTilesZip(); };
 $("btn-stop").onclick = () => { dlStopped = true; st(lang===1?"Stopping ...":"正在停止 ..."); };
 /* ---------- STAC search ---------- */
 const COLS = [
@@ -855,7 +1153,7 @@ async function dlBands(f, names, col){
     }
     $("pbar-wrap").style.display = "none";
     if(done){
-      zip.file("README.txt", "HD Map Downloader v4.2 bands\r\nScene: " + f.id + "\r\nCollection: " + col + "\r\nAuthor: xingguangyan0703@gmail.com");
+ zip.file("README.txt", "HD Map Downloader v4.3 bands\r\nScene: " + f.id + "\r\nCollection: " + col + "\r\nAuthor: xingguangyan0703@gmail.com");
       const blob = await zip.generateAsync({type:"blob"});
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
@@ -979,11 +1277,8 @@ async function showAdm(code, feature){
 }
 $("btn-adm-dl").onclick = () => {
   if(!admCur){ st(lang===1?"Load a region first":"请先定位行政区"); return; }
-  const blob = new Blob([JSON.stringify(admCur)], {type:"application/json"});
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = ((admCur.properties && admCur.properties.adcode) || "adm") + ".geojson";
-  a.click();
+  const fmt2 = saveVector((admCur.properties && admCur.properties.name) || "adm", admCur, (admCur.properties && admCur.properties.adcode) || "");
+  st((lang===1?"Saved as ":"已保存为 ") + fmt2.toUpperCase());
 };
 
 /* ---------- AI panel ---------- */
@@ -1122,14 +1417,9 @@ let regionFeature = null;
 $("rg-cancel").onclick = () => { $("m-region").style.display = "none"; };
 $("rg-dl").onclick = () => {
   if(!regionFeature) return;
-  const blob = new Blob([JSON.stringify(regionFeature)], {type:"application/json"});
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = ((regionFeature.properties && regionFeature.properties.adcode) || "adm") + "_" +
-    ((regionFeature.properties && regionFeature.properties.name) || "region") + ".geojson";
-  a.click();
+  const fmt3 = saveVector((regionFeature.properties && regionFeature.properties.name) || "region", regionFeature, (regionFeature.properties && regionFeature.properties.adcode) || "");
   $("m-region").style.display = "none";
-  st(lang===1 ? "GeoJSON saved" : "矢量已保存");
+  st((lang===1?"Saved as ":"已保存为 ") + fmt3.toUpperCase());
 };
 $("rg-img").onclick = () => {
   $("m-region").style.display = "none";
@@ -1298,7 +1588,7 @@ async function vecPickAt(lat, lng){
     const b = document.createElement("button");
     b.className = "btn vbtn";
     b.textContent = "【" + it.lv + "】" + it.name;
-    b.onclick = () => vecResolve(it, ctx);
+    b.onclick = () => { $("m-vec").style.display = "none"; vecResolve(it, ctx); };
     $("vec-levels").appendChild(b);
   }
 }
@@ -1372,16 +1662,11 @@ async function dlBoundary(code, name){
   const r = await fetch(DVF + code + ".json", {referrerPolicy:"no-referrer"});
   if(!r.ok) throw new Error("HTTP " + r.status);
   const j = await r.json();
-  const blob = new Blob([JSON.stringify(j)], {type:"application/geo+json"});
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = (name + "_" + code + ".geojson").replace(/[\\/:*?"<>|]/g, "_");
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  const fmt4 = saveVector(name, j, code);
   if(admLayer) map.removeLayer(admLayer);
   admLayer = L.geoJSON(j, {style:{color:"#58a6ff", weight:2, fillColor:"#58a6ff", fillOpacity:.08}, interactive:false}).addTo(map);
   try{ map.fitBounds(admLayer.getBounds(), {padding:[30,30]}); }catch(e2){}
-  $("vec-status").textContent = (lang===1 ? "Saved " : "已保存 ") + name + "（" + code + "，GeoJSON）";
+  $("vec-status").textContent = (lang===1 ? "Saved " : "已保存 ") + name + "（" + code + "，" + fmt4.toUpperCase() + "）";
   st((lang===1 ? "Vector saved: " : "矢量已保存：") + name);
 }
 
@@ -1391,7 +1676,7 @@ function renderHelp(){
     "1. 选数据源：左侧从 20+ 数据源中选择（免 Key 源直接可用；天地图 / Planet 在下方填入 Key）。",
     "2. 划定范围：框选（拖动）、多边形（单击加点、双击结束）、点选，或在行政矢量中按地名搜索。",
     "3. 影像模式：点击行政区矢量即设为影像检索范围；矢量模式：点击地图任意位置，弹窗中选择下载 国家 / 省 / 市 / 县 的矢量边界（GeoJSON）。",
-    "4. 下载瓦片：设置缩放级别后点「下载选中瓦片 ZIP」。",
+    "4. 下载瓦片：设置缩放级别并在「栅格格式」中选择 ZIP 瓦片包 / 合并大图 PNG / JPEG / GeoTIFF（带地理参考），再点下载。",
     "5. 公开影像：左侧「公开影像检索」选 Sentinel-2 / Landsat 等数据集，确认时间范围与云量后检索，勾选波段下载（Sentinel-2 为 COG 直连）。",
     "6. 数据中心：输入关键字检索 Zenodo / NASA Earthdata / Copernicus 公开数据；GEE 目录列出常用数据集（需 Google 账号）。",
     "7. AI 助手：填入 OpenAI 兼容接口与 Key，用自然语言直接指挥下载（例：下载杭州市 2024-06 云量≤10% 的 Sentinel-2 B02/B03）。",
@@ -1401,7 +1686,7 @@ function renderHelp(){
     "1. Pick a source on the left (free sources need no key; Tianditu / Planet need a key below).",
     "2. Define a region: rectangle (drag), polygon (click vertices, double-click to finish), point, or search an admin region by name.",
     "3. Image mode: click an admin vector to set it as the imagery region. Vector mode: click anywhere on the map and pick Country / Province / City / County boundary to download (GeoJSON).",
-    "4. Download tiles: set the zoom range, then press 'Download tiles ZIP'.",
+    "4. Download tiles: set the zoom range, pick a raster format (ZIP / merged PNG / JPEG / GeoTIFF), then press Download.",
     "5. Open imagery: pick Sentinel-2 / Landsat in 'Open Imagery Search', confirm time range & cloud, search, check bands and download (Sentinel-2 COG direct).",
     "6. Data Center: search Zenodo / NASA Earthdata / Copernicus; the GEE catalog lists common datasets (Google account needed).",
     "7. AI assistant: fill in an OpenAI-compatible endpoint & key, then describe what you want in plain language.",

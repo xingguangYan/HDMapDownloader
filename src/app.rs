@@ -7,6 +7,7 @@ use crate::i18n::Lang;
 use crate::mapview::MapView;
 use crate::sources::{self, CustomSource, SourceEntry, SourceKind};
 use crate::stac::{self, Scene, SearchResult, SearchParams};
+use crate::vecfmt::VFmt;
 use crossbeam_channel::Receiver;
 use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
@@ -73,6 +74,15 @@ pub struct Config {
     pub ai_model: String,
 }
 
+/// v4.3 栅格导出格式
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum RasterFmt {
+    Zip,
+    Png,
+    Jpg,
+    Tif,
+}
+
 pub struct App {
     pub sources: Vec<SourceEntry>,
     pub custom: Vec<CustomSource>,
@@ -104,6 +114,10 @@ pub struct App {
     pub status: String,
 
     pub last_zip: Option<String>,
+
+    // ---- v4.3: 下载格式选择 ----
+    pub vfmt: VFmt,
+    pub rfmt: RasterFmt,
 
     pub show_alipay: bool,
     pub alipay_texture: Option<egui::TextureHandle>,
@@ -207,6 +221,8 @@ impl App {
             cancel: None,
             status: "就绪。选择工具（框选/多边形/点选）划定区域，或用行政矢量 / AI 帮你选。".to_string(),
             last_zip: None,
+            vfmt: VFmt::GeoJson,
+            rfmt: RasterFmt::Zip,
             show_alipay: false,
             alipay_texture: None,
             frames: 0,
@@ -445,13 +461,70 @@ self.tick_dc();
         }
     }
 
-    pub fn export_zip(&self) -> Result<PathBuf, String> {
+    /// v4.3 按所选栅格格式导出：ZIP 瓦片包 / 合并 PNG / JPEG / GeoTIFF（带地理参考）
+    pub fn export_out(&self) -> Result<PathBuf, String> {
         let dir = PathBuf::from("exports");
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        let fname = format!("HDMap_{}_z{}-{}.zip", self.active_source, self.min_zoom_dl, self.effective_max_zoom());
-        let out = dir.join(fname);
-        let _n = crate::export::zip_tiles(&self.cache_root, &self.active_source, &out)?;
-        Ok(out)
+        match self.rfmt {
+            RasterFmt::Zip => {
+                let fname = format!("HDMap_{}_z{}-{}.zip", self.active_source, self.min_zoom_dl, self.effective_max_zoom());
+                let out = dir.join(fname);
+                let _n = crate::export::zip_tiles(&self.cache_root, &self.active_source, &out)?;
+                Ok(out)
+            }
+            RasterFmt::Png | RasterFmt::Jpg | RasterFmt::Tif => {
+                let (z, x0, y0, x1, y1) = self.merged_range()?;
+                let img = crate::export::merge_tiles(&self.cache_root, &self.active_source, z, x0, y0, x1, y1)?;
+                let (w, h) = img.dimensions();
+                let ext = match self.rfmt {
+                    RasterFmt::Png => "png",
+                    RasterFmt::Jpg => "jpg",
+                    _ => "tif",
+                };
+                let path = dir.join(format!("HDMap_{}_z{}.{}", self.active_source, z, ext));
+                match self.rfmt {
+                    RasterFmt::Tif => {
+                        let n2 = 2f64.powi(z as i32);
+                        let west = x0 as f64 / n2 * 360.0 - 180.0;
+                        let north = 180.0
+                            - (360.0 * (std::f64::consts::PI * (1.0 - 2.0 * y0 as f64 / n2)).exp().atan())
+                            / std::f64::consts::PI;
+                        let dx = 360.0 / (n2 * 256.0);
+                        let bytes = crate::export::encode_geotiff(img.as_raw(), w, h, west, north, dx)?;
+                        std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+                    }
+                    _ => {
+                        img.save(&path).map_err(|e| e.to_string())?;
+                    }
+                }
+                Ok(path)
+            }
+        }
+    }
+
+    /// 合并导出所用的缩放级别与瓦片范围（上限 576 块 / 6144px 边）
+    fn merged_range(&self) -> Result<(u8, i32, i32, i32, i32), String> {
+        let Some((min, max)) = self.sel_bounds else {
+            return Err(self.tr("请先划定下载区域", "Select a region first").into());
+        };
+        let w = min.lng.min(max.lng);
+        let s = min.lat.min(max.lat);
+        let e = min.lng.max(max.lng);
+        let n = min.lat.max(max.lat);
+        let maxz = self.effective_max_zoom();
+        let minz = self.min_zoom_dl.min(maxz);
+        let mut z = maxz;
+        while z > minz {
+            let (x0, y0, x1, y1) = download::tiles_in_rect(w, s, e, n, z);
+            let cols = (x1 - x0 + 1).max(1);
+            let rows = (y1 - y0 + 1).max(1);
+            if (cols * rows) as i64 <= 576 && cols * 256 <= 6144 && rows * 256 <= 6144 {
+                break;
+            }
+            z -= 1;
+        }
+        let (x0, y0, x1, y1) = download::tiles_in_rect(w, s, e, n, z);
+        Ok((z, x0, y0, x1, y1))
     }
 
     /// 从磁盘缓存取某块瓦片的纹理（没有就返回 None，由后台抓取补上）
@@ -623,23 +696,13 @@ self.tick_dc();
         }
     }
 
-    pub fn adm_save_geojson(&self) -> Result<PathBuf, String> {
+    /// v4.3 按所选矢量格式保存当前行政区（GeoJSON / Shapefile / KML / CSV）
+    pub fn adm_save(&self) -> Result<PathBuf, String> {
         let Some(i) = self.adm_cur else { return Err(self.tr("请先点击选中一个行政区", "Click an admin feature first").into()) };
         let f = &self.adm_polys[i];
         let dir = PathBuf::from("exports");
-        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        let rings: Vec<Vec<Vec<f64>>> = f.outer_rings.iter().map(|r| r.iter().map(|(a, b)| vec![*a, *b]).collect()).collect();
-        let gj = serde_json::json!({
-            "type": "FeatureCollection",
-            "features": [{
-                "type": "Feature",
-                "properties": {"adcode": f.code, "name": f.name, "level": f.level},
-                "geometry": {"type": "MultiPolygon", "coordinates": [rings.iter().map(|r| vec![r.clone()]).collect::<Vec<_>>()]}
-            }]
-        });
-        let path = dir.join(format!("adm_{}_{}.geojson", f.code, f.name));
-        std::fs::write(&path, serde_json::to_string_pretty(&gj).unwrap_or_default()).map_err(|e| e.to_string())?;
-        Ok(path)
+        let gj = adm_feature_json(f);
+        crate::vecfmt::save_vector(&f.name, &f.code, &gj, self.vfmt, &dir)
     }
 
     // ---------- STAC 检索 ----------
@@ -985,6 +1048,7 @@ self.tick_dc();
         let (tx, rx) = crossbeam_channel::unbounded();
         self.vec_rx2 = Some(rx);
         let lang_en = matches!(self.lang, crate::i18n::Lang::En);
+        let vfmt = self.vfmt;
         std::thread::spawn(move || {
             let r = (|| -> Result<(String, Vec<crate::adm::AdmFeature>), String> {
                 let code = match lvl.kind.as_str() {
@@ -1019,19 +1083,9 @@ self.tick_dc();
                 };
                 let f = crate::adm::load_bare(&code)?;
                 let dir = std::path::PathBuf::from("exports");
-                let _ = std::fs::create_dir_all(&dir);
-                let rings: Vec<Vec<Vec<f64>>> = f.outer_rings.iter().map(|r| r.iter().map(|(a, b)| vec![*a, *b]).collect()).collect();
-                let gj = serde_json::json!({
-                    "type":"FeatureCollection",
-                    "features":[{
-                        "type":"Feature",
-                        "properties":{"adcode":f.code,"name":f.name,"level":f.level},
-                        "geometry":{"type":"MultiPolygon","coordinates":[rings.iter().map(|r| vec![r.clone()]).collect::<Vec<_>>()]}
-                    }]
-                });
-                let path = dir.join(format!("vec_{}_{}.geojson", f.code, f.name));
-                std::fs::write(&path, serde_json::to_string_pretty(&gj).unwrap_or_default()).map_err(|e| e.to_string())?;
-                let status = if lang_en { format!("Saved {} ({}) -> {}", f.name, f.code, path.display()) } else { format!("已保存 {}（{}）-> {}", f.name, f.code, path.display()) };
+                let gj = adm_feature_json(&f);
+                let path = crate::vecfmt::save_vector(&f.name, &f.code, &gj, vfmt, &dir)?;
+                let status = if lang_en { format!("Saved {} ({}, {}) -> {}", f.name, f.code, vfmt.name(), path.display()) } else { format!("已保存 {}（{}，{}）-> {}", f.name, f.code, vfmt.name(), path.display()) };
                 Ok((status, vec![f]))
             })();
             match r {
@@ -1042,6 +1096,18 @@ self.tick_dc();
     }
 }
 
+/// 由 AdmFeature 构造 GeoJSON FeatureCollection（与网页版一致）
+fn adm_feature_json(f: &AdmFeature) -> serde_json::Value {
+    let rings: Vec<Vec<Vec<f64>>> = f.outer_rings.iter().map(|r| r.iter().map(|(a, b)| vec![*a, *b]).collect()).collect();
+    serde_json::json!({
+        "type": "FeatureCollection",
+        "features": [{
+            "type": "Feature",
+            "properties": {"adcode": f.code, "name": f.name, "level": f.level},
+            "geometry": {"type": "MultiPolygon", "coordinates": [rings.iter().map(|r| vec![r.clone()]).collect::<Vec<_>>()]}
+        }]
+    })
+}
 fn zoom_for_bbox((w, s, e, n): (f64, f64, f64, f64)) -> u8 {
     let dx = (e - w).abs().max(0.0001);
     let dy = (n - s).abs().max(0.0001);
@@ -1165,6 +1231,27 @@ mod tests {
         assert!(!app.active_source.is_empty());
         assert!(app.estimate() == 0); // 还没框选
         assert!(app.ai_base.contains("openai"));
+    }
+    #[test]
+    fn merged_geotiff_export() {
+        let tmp = std::env::temp_dir().join("hdmap_merge_test");
+        let _ = std::fs::remove_dir_all(&tmp);
+        let cache = tmp.join("cache");
+        let tile = image::RgbImage::from_pixel(256, 256, image::Rgb([10, 200, 30]));
+        for x in 10..=11 {
+            for y in 20..=21 {
+                let p = crate::download::tile_path(&cache, "testsrc", 5, x, y);
+                std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+                tile.save(p).unwrap();
+            }
+        }
+        let merged = crate::export::merge_tiles(&cache, "testsrc", 5, 10, 20, 11, 21).unwrap();
+        assert_eq!(merged.dimensions(), (512, 512));
+        let buf = crate::export::encode_geotiff(merged.as_raw(), 512, 512, 100.0, 40.0, 0.01).unwrap();
+        assert_eq!(&buf[0..2], b"II");
+        assert!(buf.len() > 512 * 512 * 3);
+        assert_eq!(u32::from_le_bytes(buf[78..82].try_into().unwrap()), 272); // StripOffsets
+        let _ = std::fs::remove_dir_all(&tmp);
     }
     #[test]
     fn custom_tile_url() {
