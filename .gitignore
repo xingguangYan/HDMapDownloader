@@ -7,5 +7,4 @@
 /resources
 /templates
 /src/db_cache.rs
-/src/mosaic.rs
-qr_base64.txt
+/src/mosaic.rsqr_base64.txt
