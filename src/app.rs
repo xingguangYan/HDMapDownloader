@@ -31,21 +31,6 @@ pub enum DcResult {
     Err(String),
 }
 
-#[derive(Clone)]
-pub struct VecLevel {
-    pub label: String,
-    pub name: String,
-    pub kind: String,
-    pub prov: String,
-    pub city: String,
-}
-
-pub enum VecMsg {
-    Located(String, Vec<VecLevel>),
-    Saved(String, Vec<crate::adm::AdmFeature>),
-    Err(String),
-}
-
 pub struct Progress {
     pub running: bool,
     pub total: usize,
@@ -157,15 +142,6 @@ pub struct App {
     pub dc_status: String,
     dc_rx: Option<Receiver<DcResult>>,
     pub gee_kw: String,
-
-    // ---- v4.2: 矢量点选下载 / 使用说明 ----
-    pub vec_open: bool,
-    pub vec_busy: bool,
-    pub vec_loc: String,
-    pub vec_levels: Vec<VecLevel>,
-    pub vec_status: String,
-    vec_rx2: Option<Receiver<VecMsg>>,
-    pub help_open: bool,
 }
 
 impl App {
@@ -249,13 +225,6 @@ impl App {
             dc_status: String::new(),
             dc_rx: None,
             gee_kw: String::new(),
-            vec_open: false,
-            vec_busy: false,
-            vec_loc: String::new(),
-            vec_levels: Vec::new(),
-            vec_status: String::new(),
-            vec_rx2: None,
-            help_open: false,
         }
     }
 
@@ -434,7 +403,6 @@ impl App {
         self.tick_adm();
         self.tick_stac();
 self.tick_dc();
-        self.tick_vec();
         self.tick_band();
         self.tick_ai();
     }
@@ -857,8 +825,6 @@ self.tick_dc();
 
     // ---------- v4.1：全部清除 ----------
     pub fn clear_all(&mut self) {
-        self.tool = 0;
-        self.select_mode = false;
         self.sel_bounds = None;
         self.poly_pts.clear();
         self.adm_polys.clear();
@@ -903,142 +869,6 @@ self.tick_dc();
         } else {
             self.dc_rx = Some(rx);
         }
-    }
-
-    // ---------- v4.2：矢量点选下载 ----------
-    pub fn vec_pick(&mut self, lat: f64, lng: f64) {
-        if self.vec_busy { return; }
-        self.vec_open = true;
-        self.vec_busy = true;
-        self.vec_loc = self.tr("正在定位…", "Locating...");
-        self.vec_status.clear();
-        self.vec_levels.clear();
-        let (tx, rx) = crossbeam_channel::unbounded();
-        self.vec_rx2 = Some(rx);
-        std::thread::spawn(move || {
-            let url = format!(
-                "https://api.bigdatacloud.net/data/reverse-geocode-client?latitude={:.4}&longitude={:.4}&localityLanguage=zh",
-                lat, lng
-            );
-            let r = (|| -> Result<serde_json::Value, String> {
-                let resp = ureq::get(&url)
-                    .timeout(std::time::Duration::from_secs(20))
-                    .call()
-                    .map_err(|e| e.to_string())?;
-                resp.into_json::<serde_json::Value>().map_err(|e| e.to_string())
-            })();
-            match r {
-                Ok(v) => {
-                    let gs = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
-                    let country = gs("countryName");
-                    let prov = gs("principalSubdivision");
-                    let city = gs("city");
-                    let county = gs("locality");
-                    let cc = gs("countryCode");
-                    let parts: Vec<&str> = [&county, &city, &prov, &country].iter().filter(|x| !x.is_empty()).map(|x| x.as_str()).collect();
-                    let loc = parts.join(" / ");
-                    let mut levels = Vec::new();
-                    let mk = |label: &str, name: String, kind: &str, prov: String, city: String| VecLevel {
-                        label: label.to_string(), name, kind: kind.to_string(), prov, city,
-                    };
-                    if cc == "CN" && !country.is_empty() { levels.push(mk("国家", country, "country", prov.clone(), city.clone())); }
-                    if !prov.is_empty() { levels.push(mk("省", prov.clone(), "prov", prov.clone(), city.clone())); }
-                    if !city.is_empty() { levels.push(mk("市", city.clone(), "city", prov.clone(), city.clone())); }
-                    if !county.is_empty() { levels.push(mk("县/区", county, "county", prov.clone(), city.clone())); }
-                    let _ = tx.send(VecMsg::Located(loc, levels));
-                }
-                Err(e) => { let _ = tx.send(VecMsg::Err(e)); }
-            }
-        });
-    }
-
-    fn tick_vec(&mut self) {
-        let Some(rx) = self.vec_rx2.take() else { return };
-        if let Ok(m) = rx.try_recv() {
-            self.vec_busy = false;
-            match m {
-                VecMsg::Located(loc, levels) => { self.vec_loc = loc; self.vec_levels = levels; }
-                VecMsg::Saved(status, feats) => {
-                    self.vec_status = status;
-                    if !feats.is_empty() {
-                        self.adm_polys = feats;
-                        self.adm_cur = None;
-                        if let Some(f) = self.adm_polys.first() {
-                            let (w, s2, e, n) = f.bbox;
-                            self.view.center = LngLat::new((w + e) / 2.0, (s2 + n) / 2.0);
-                            self.view.zoom = zoom_for_bbox(f.bbox).max(4).min(14);
-                        }
-                    }
-                }
-                VecMsg::Err(e) => { self.vec_status = format!("{}: {}", self.tr("失败", "Failed"), e); }
-            }
-        } else {
-            self.vec_rx2 = Some(rx);
-        }
-    }
-
-    pub fn vec_choose(&mut self, idx: usize) {
-        let Some(lvl) = self.vec_levels.get(idx).cloned() else { return };
-        if self.vec_busy { return; }
-        self.vec_busy = true;
-        self.vec_status = self.tr("加载边界中…", "Loading boundary...");
-        let (tx, rx) = crossbeam_channel::unbounded();
-        self.vec_rx2 = Some(rx);
-        let lang_en = matches!(self.lang, crate::i18n::Lang::En);
-        std::thread::spawn(move || {
-            let r = (|| -> Result<(String, Vec<crate::adm::AdmFeature>), String> {
-                let code = match lvl.kind.as_str() {
-                    "country" => "100000".to_string(),
-                    "prov" => {
-                        let provs = crate::adm::prov_table();
-                        let (_, code) = provs.iter().find(|(_, n)| *n == lvl.prov || n.starts_with(&lvl.prov) || lvl.prov.starts_with(n)).ok_or("未找到省")?;
-                        code.to_string()
-                    }
-                    "city" => {
-                        let provs = crate::adm::prov_table();
-                        let (_, pcode) = provs.iter().find(|(_, n)| *n == lvl.prov || n.starts_with(&lvl.prov) || lvl.prov.starts_with(n)).ok_or("未找到省")?;
-                        if lvl.name == lvl.prov { pcode.to_string() } else {
-                            let cities = crate::adm::load_code(pcode)?;
-                            let f = crate::adm::find_by_name(&cities, &lvl.name).ok_or("未找到市")?;
-                            f.code.clone()
-                        }
-                    }
-                    _ => {
-                        let provs = crate::adm::prov_table();
-                        let (_, pcode) = provs.iter().find(|(_, n)| *n == lvl.prov || n.starts_with(&lvl.prov) || lvl.prov.starts_with(n)).ok_or("未找到省")?;
-                        let counties = if lvl.city == lvl.prov || lvl.city.is_empty() {
-                            crate::adm::load_code(pcode)?
-                        } else {
-                            let cities = crate::adm::load_code(pcode)?;
-                            let ct = crate::adm::find_by_name(&cities, &lvl.city).ok_or("未找到市")?;
-                            crate::adm::load_code(&ct.code)?
-                        };
-                        let f = crate::adm::find_by_name(&counties, &lvl.name).ok_or("未找到县/区")?;
-                        f.code.clone()
-                    }
-                };
-                let f = crate::adm::load_bare(&code)?;
-                let dir = std::path::PathBuf::from("exports");
-                let _ = std::fs::create_dir_all(&dir);
-                let rings: Vec<Vec<Vec<f64>>> = f.outer_rings.iter().map(|r| r.iter().map(|(a, b)| vec![*a, *b]).collect()).collect();
-                let gj = serde_json::json!({
-                    "type":"FeatureCollection",
-                    "features":[{
-                        "type":"Feature",
-                        "properties":{"adcode":f.code,"name":f.name,"level":f.level},
-                        "geometry":{"type":"MultiPolygon","coordinates":[rings.iter().map(|r| vec![r.clone()]).collect::<Vec<_>>()]}
-                    }]
-                });
-                let path = dir.join(format!("vec_{}_{}.geojson", f.code, f.name));
-                std::fs::write(&path, serde_json::to_string_pretty(&gj).unwrap_or_default()).map_err(|e| e.to_string())?;
-                let status = if lang_en { format!("Saved {} ({}) -> {}", f.name, f.code, path.display()) } else { format!("已保存 {}（{}）-> {}", f.name, f.code, path.display()) };
-                Ok((status, vec![f]))
-            })();
-            match r {
-                Ok((status, feats)) => { let _ = tx.send(VecMsg::Saved(status, feats)); }
-                Err(e) => { let _ = tx.send(VecMsg::Err(e)); }
-            }
-        });
     }
 }
 
