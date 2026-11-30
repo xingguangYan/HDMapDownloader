@@ -1,4 +1,16 @@
-# HD Map Downloader v4.0
+# HD Map Downloader v4.1
+
+## v4.1 更新
+
+- **中文乱码彻底修复**: 桌面端内嵌 Noto Sans SC(OFL) 中文字体并修正字体注册，任何 Windows(即使无中文字体)都不再乱码
+- **矢量 / 影像双模式**: 左侧切换「影像模式 / 矢量模式」；矢量模式下点击行政区矢量即选中并提示下载 GeoJSON
+- **全部清除**: 一键清掉选区 / 矢量 / 足迹 / 场景 / 多边形点
+- **数据中心**: 直接检索 Zenodo / NASA Earthdata / Copernicus 三平台公开元数据并给出打开链接；OpenTopography / USGS EarthExplorer / GEE 给出账号说明
+- **GEE 数据集目录**: 18 个 Google Earth Engine 常用数据集(含时间范围与官方 catalog / Code Editor 链接)
+- **谷歌卫星影像**: 明确标注需科学上网 / 镜像访问(国内直连不可达)
+- 检索并行化 + 单平台 12 秒超时保护，一个平台故障不影响其它结果
+
+## v4.0
 
 - 矩形/多边形/点选 三种选区工具(网页 + 桌面)
 - 行政矢量: DataV 国家/省/市/县边界，点击要素选区，导出 GeoJSON
@@ -6,6 +18,4 @@
 - AI 助手: OpenAI 兼容接口，自然语言 -> 自动选址/检索/下载波段
 - 登录后接入自定义源(中科星图/长光等瓦片 URL 模板)
 - 中英双语 UI
-- 数据源扩充: 谷歌卫星/高德卫星/OpenTopoMap/Blue Marble NG 等
-- 修复杂项: OSM 多镜像、Blue Marble 黑屏(WMS 端点 + 低级别)、CartoDB 免Key、天地图可填 tk
 - 底部联系: xingguangyan0703@gmail.com; 打赏二维码

@@ -1,4 +1,4 @@
-//! 应用状态、瓦片纹理管理、下载调度、AI/矢量/影像检索（v4.0）
+//! 应用状态、瓦片纹理管理、下载调度、AI/矢量/影像检索（v4.1）
 use crate::ai::{self, AiEvent, AiMsg};
 use crate::adm::{self, AdmFeature};
 use crate::download::{self, DlEvent, TileJob};
@@ -16,6 +16,19 @@ use std::sync::Arc;
 pub enum BandEvent {
     Progress(usize, usize),
     Done(Result<Vec<PathBuf>, String>),
+}
+
+#[derive(Clone)]
+pub struct DcItem {
+    pub platform: &'static str,
+    pub title: String,
+    pub url: String,
+    pub meta: String,
+}
+
+pub enum DcResult {
+    Items(Vec<DcItem>),
+    Err(String),
 }
 
 pub struct Progress {
@@ -119,6 +132,16 @@ pub struct App {
     pub cs_url: String,
     pub cs_max: u8,
     pub cs_key: String,
+
+    // ---- v4.1: 模式 / 全部清除 / 数据中心 / GEE ----
+    /// 0 影像模式（点矢量=设范围） 1 矢量模式（点矢量=选中下载）
+    pub rg_mode: u8,
+    pub dc_kw: String,
+    pub dc_loading: bool,
+    pub dc_items: Vec<DcItem>,
+    pub dc_status: String,
+    dc_rx: Option<Receiver<DcResult>>,
+    pub gee_kw: String,
 }
 
 impl App {
@@ -195,6 +218,13 @@ impl App {
             cs_max: 18,
             cs_key: String::new(),
             custom,
+            rg_mode: 0,
+            dc_kw: String::new(),
+            dc_loading: false,
+            dc_items: Vec::new(),
+            dc_status: String::new(),
+            dc_rx: None,
+            gee_kw: String::new(),
         }
     }
 
@@ -372,6 +402,7 @@ impl App {
         }
         self.tick_adm();
         self.tick_stac();
+self.tick_dc();
         self.tick_band();
         self.tick_ai();
     }
@@ -549,7 +580,11 @@ impl App {
             let f = self.adm_polys[i].clone();
             self.set_sel_bbox(f.bbox);
             self.adm_cur = Some(i);
-            self.status = format!("{}：{}", self.tr("已选行政区", "Admin region selected"), f.name);
+            self.status = if self.rg_mode == 1 {
+                format!("{}：{}（点「下载当前矢量」保存 GeoJSON）", self.tr("已选矢量", "Vector selected"), f.name)
+            } else {
+                format!("{}：{}（已设为影像范围；矢量模式可直接下载矢量）", self.tr("已选行政区", "Admin region selected"), f.name)
+            };
             true
         } else {
             false
@@ -787,6 +822,54 @@ impl App {
         self.on_source_changed();
         self.status = self.tr("自定义源已接入并启用", "Custom source connected");
     }
+
+    // ---------- v4.1：全部清除 ----------
+    pub fn clear_all(&mut self) {
+        self.sel_bounds = None;
+        self.poly_pts.clear();
+        self.adm_polys.clear();
+        self.adm_cur = None;
+        self.scenes.clear();
+        self.scene_sel_bands.clear();
+        self.matched = 0;
+        self.band_dl_status.clear();
+        self.set_drag_start(None);
+        self.status = self.tr("已全部清除：选区/矢量/足迹/场景", "All cleared: selection/vector/footprints/scenes");
+    }
+
+    // ---------- v4.1：数据中心检索 ----------
+    pub fn dc_search(&mut self) {
+        let q = self.dc_kw.trim().to_string();
+        if q.is_empty() || self.dc_loading {
+            return;
+        }
+        self.dc_loading = true;
+        self.dc_items.clear();
+        self.dc_status = self.tr("检索中 …", "Searching ...");
+        let (tx, rx) = crossbeam_channel::unbounded();
+        self.dc_rx = Some(rx);
+        std::thread::spawn(move || {
+            let _ = tx.send(dc_fetch(&q));
+        });
+    }
+
+    fn tick_dc(&mut self) {
+        let Some(rx) = self.dc_rx.take() else { return };
+        if let Ok(r) = rx.try_recv() {
+            self.dc_loading = false;
+            match r {
+                DcResult::Items(items) => {
+                    self.dc_status = format!("{}：{} {}", self.tr("检索完成", "Done"), items.len(), self.tr("条结果", "results"));
+                    self.dc_items = items;
+                }
+                DcResult::Err(e) => {
+                    self.dc_status = format!("{}: {}", self.tr("检索失败", "Search failed"), e);
+                }
+            }
+        } else {
+            self.dc_rx = Some(rx);
+        }
+    }
 }
 
 fn zoom_for_bbox((w, s, e, n): (f64, f64, f64, f64)) -> u8 {
@@ -794,6 +877,112 @@ fn zoom_for_bbox((w, s, e, n): (f64, f64, f64, f64)) -> u8 {
     let dy = (n - s).abs().max(0.0001);
     let d = dx.max(dy);
     if d > 60.0 { 2 } else if d > 20.0 { 4 } else if d > 8.0 { 5 } else if d > 3.0 { 7 } else if d > 1.0 { 9 } else if d > 0.3 { 11 } else if d > 0.08 { 13 } else if d > 0.02 { 15 } else { 17 }
+}
+
+// ---------- v4.1：GEE 数据集目录 ----------
+pub const GEE_DS: [(&str, &str, &str); 18] = [
+    ("LANDSAT/LC09/C02/T1_L2", "Landsat 9 Collection 2 L2 (30m, SR+热)", "2022-01-01 至今"),
+    ("LANDSAT/LC08/C02/T1_L2", "Landsat 8 Collection 2 L2 (30m, SR+热)", "2013-04-01 至今"),
+    ("LANDSAT/LE07/C02/T1_L2", "Landsat 7 Collection 2 L2 (30m, SR)", "1999-01-01 至今"),
+    ("LANDSAT/LT05/C02/T1_L2", "Landsat 5 Collection 2 L2 (30m, SR)", "1984-01-01 至今"),
+    ("COPERNICUS/S2_SR_HARMONIZED", "Sentinel-2 表面反射率 (10m)", "2017-03-28 至今"),
+    ("COPERNICUS/S1_GRD", "Sentinel-1 雷达 GRD (10m)", "2014-10-01 至今"),
+    ("COPERNICUS/S3_OLCI_L2_EFR", "Sentinel-3 OLCI 水色 (300m)", "2016-05-01 至今"),
+    ("COPERNICUS/S5P/NRTI/L3_NO2", "Sentinel-5P NO2 (7km)", "2018-06-01 至今"),
+    ("MODIS/061/MOD13A2", "MODIS EVI 16日 (1km)", "2000-02-01 至今"),
+    ("MODIS/061/MCD43A4", "MODIS BRDF 反射率 每日 (500m)", "2000-02-01 至今"),
+    ("NASA/NASADEM_HGT/001", "NASADEM 高程 (30m)", "2000-02-01 发布"),
+    ("USGS/SRTMGL1_003", "SRTM 30m 高程", "2000-02-01 发布"),
+    ("JAXA/ALOS/AW3D30/V3_2", "ALOS AW3D30 高程 (30m)", "2006-2011 采集"),
+    ("ECMWF/ERA5_LAND/HOURLY", "ERA5-Land 气象再分析", "1950-01-01 至今"),
+    ("IDAHO_EPSCOR/TERRACLIMATE", "TerraClimate 气候 (4km 月度)", "1958-01-01 至今"),
+    ("COPERNICUS/CORINE/V20/100m", "CORINE 土地覆盖 (100m)", "1985-2018"),
+    ("WRI/GFW/FORMA_ALERTS", "Global Forest Watch 毁林警报", "2015-01-01 至今"),
+    ("HYDROSHEDS/Hydro_GDB", "HydroSHEDS 水文流域", "-"),
+];
+
+fn urlenc(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(b as char),
+            _ => { out.push('%'); out.push_str(&format!("{:02X}", b)); }
+        }
+    }
+    out
+}
+
+/// 数据中心：Zenodo / Copernicus / NASA Earthdata 元数据检索（单平台失败不影响其它）
+fn dc_fetch(q: &str) -> DcResult {
+    let mut out: Vec<DcItem> = Vec::new();
+    let agent = ureq::AgentBuilder::new()
+        .timeout(std::time::Duration::from_secs(12))
+        .build();
+    let qe = urlenc(q);
+
+    // Zenodo
+    if let Ok(resp) = agent
+        .get("https://zenodo.org/api/records")
+        .set("Accept", "application/json")
+        .query("q", q)
+        .query("size", "15")
+        .call()
+    {
+        if let Ok(v) = resp.into_json::<serde_json::Value>() {
+            if let Some(hits) = v.get("hits").and_then(|h| h.get("hits")).and_then(|h| h.as_array()) {
+                for h in hits {
+                    let md = h.get("metadata");
+                    let title = md.and_then(|m| m.get("title")).and_then(|t| t.as_str()).unwrap_or("record");
+                    let id = h.get("id").and_then(|i| i.as_i64()).unwrap_or(0);
+                    let date = md.and_then(|m| m.get("publication_date")).and_then(|d| d.as_str()).unwrap_or("");
+                    let kind = md.and_then(|m| m.get("resource_type")).and_then(|r| r.get("title")).and_then(|t| t.as_str()).unwrap_or("record");
+                    out.push(DcItem { platform: "Zenodo", title: title.to_string(), url: format!("https://zenodo.org/records/{id}"), meta: format!("{date} · {kind}") });
+                }
+            }
+        }
+    }
+
+    // Copernicus OData
+    let cop_url = format!("https://catalogue.dataspace.copernicus.eu/odata/v1/Products?$filter=contains(Name,'{qe}')&$top=20");
+    if let Ok(resp) = agent.get(&cop_url).set("Accept", "application/json").call() {
+        if let Ok(v) = resp.into_json::<serde_json::Value>() {
+            if let Some(arr) = v.get("value").and_then(|x| x.as_array()) {
+                for it in arr {
+                    let name = it.get("Name").and_then(|n| n.as_str()).unwrap_or("product");
+                    let id = it.get("Id").and_then(|i| i.as_str()).unwrap_or("");
+                    let date = it.get("ContentDate").and_then(|c| c.get("Start")).and_then(|s2| s2.as_str()).unwrap_or("").chars().take(10).collect::<String>();
+                    let ct = it.get("ContentType").and_then(|c| c.as_str()).unwrap_or("product");
+                    out.push(DcItem { platform: "Copernicus", title: name.to_string(), url: format!("https://browser.dataspace.copernicus.eu/?productsId={}", urlenc(id)), meta: format!("{date} · {ct}") });
+                }
+            }
+        }
+    }
+
+    // NASA CMR (Earthdata)
+    if let Ok(resp) = agent
+        .get("https://cmr.earthdata.nasa.gov/search/collections")
+        .set("Accept", "application/json")
+        .query("keyword", q)
+        .query("page_size", "15")
+        .call()
+    {
+        if let Ok(v) = resp.into_json::<serde_json::Value>() {
+            if let Some(arr) = v.get("feed").and_then(|f| f.get("entry")).and_then(|e| e.as_array()) {
+                for e in arr {
+                    let title = e.get("title").and_then(|t| t.as_str()).unwrap_or("collection");
+                    let date = e.get("time_start").and_then(|t| t.as_str()).unwrap_or("").chars().take(10).collect::<String>();
+                    let short = e.get("short_name").and_then(|x| x.as_str()).unwrap_or("");
+                    out.push(DcItem { platform: "Earthdata", title: title.to_string(), url: format!("https://search.earthdata.nasa.gov/search?q={}", urlenc(title)), meta: format!("{date} · {short}") });
+                }
+            }
+        }
+    }
+
+    if out.is_empty() {
+        DcResult::Err("no results / network blocked".to_string())
+    } else {
+        DcResult::Items(out)
+    }
 }
 
 #[cfg(test)]
@@ -817,5 +1006,15 @@ mod tests {
         let u = c.tile_url(3, 2, 1, "abc");
         assert!(u.contains("/3/2/1.png"));
         assert!(u.ends_with("key=abc"));
+    }
+    #[test]
+    fn gee_catalog_nonempty() {
+        assert_eq!(GEE_DS.len(), 18);
+        assert!(GEE_DS.iter().all(|(id, _, _)| id.contains('/')));
+    }
+    #[test]
+    fn urlenc_basic() {
+        assert_eq!(urlenc("sen tinel/2"), "sen%20tinel%2F2");
+        assert_eq!(urlenc("abc-_.~"), "abc-_.~");
     }
 }

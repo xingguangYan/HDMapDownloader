@@ -13,9 +13,9 @@ pub fn ui(app: &mut App, ctx: &egui::Context) {
     egui::TopBottomPanel::top("top").show(ctx, |ui| {
         ui.horizontal(|ui| {
             ui.heading(if matches!(app.lang, crate::i18n::Lang::En) {
-                "HD Map Downloader v4.0"
+                "HD Map Downloader v4.1"
             } else {
-                "HD 高清地图下载器 v4.0"
+                "HD 高清地图下载器 v4.1"
             });
             ui.separator();
             ui.label(format!("{}: {}", app.tr("当前源", "Source"), app.active_name()));
@@ -43,6 +43,8 @@ pub fn ui(app: &mut App, ctx: &egui::Context) {
                 stac_section(app, ui);
                 download_section(app, ui, ctx);
                 portals_section(app, ui);
+                datacenter_section(app, ui);
+                gee_section(app, ui);
                 donate::card(app, ui);
                 ui.add_space(6.0);
                 ui.label(egui::RichText::new(format!("{}: {EMAIL}", app.tr("底部联系", "Contact"))).small().weak());
@@ -167,6 +169,16 @@ fn tool_section(app: &mut App, ui: &mut egui::Ui) {
     ui.add_space(6.0);
     ui.heading(app.tr("选择工具", "Selection Tools"));
     ui.horizontal(|ui| {
+        if ui.selectable_label(app.rg_mode == 0, app.tr("🛰 影像模式", "🛰 Image mode")).clicked() {
+            app.rg_mode = 0;
+            app.status = app.tr("影像模式：点矢量设为影像范围", "Image mode: click vector sets region");
+        }
+        if ui.selectable_label(app.rg_mode == 1, app.tr("⬠ 矢量模式", "⬠ Vector mode")).clicked() {
+            app.rg_mode = 1;
+            app.status = app.tr("矢量模式：点矢量选中后下载 GeoJSON", "Vector mode: click vector then download GeoJSON");
+        }
+    });
+    ui.horizontal(|ui| {
         if ui.selectable_label(app.tool == 1, app.tr("▢ 框选", "▢ Rectangle")).clicked() {
             app.set_tool(1);
         }
@@ -177,9 +189,14 @@ fn tool_section(app: &mut App, ui: &mut egui::Ui) {
             app.set_tool(3);
         }
     });
-    if ui.button(app.tr("✕ 清除选区", "Clear selection")).clicked() {
-        app.clear_sel();
-    }
+    ui.horizontal(|ui| {
+        if ui.button(app.tr("✕ 清除选区", "Clear selection")).clicked() {
+            app.clear_sel();
+        }
+        if ui.button(app.tr("✕✕ 全部清除", "Clear all")).clicked() {
+            app.clear_all();
+        }
+    });
     if let Some((min, max)) = app.sel_bounds {
         let (w, s, e, n) = (
             min.lng.min(max.lng), min.lat.min(max.lat),
@@ -516,6 +533,61 @@ fn qr_window(app: &mut App, ctx: &egui::Context) {
             ui.label(egui::RichText::new(format!("{}: {EMAIL}", app.tr("联系", "Contact"))).small());
         });
     app.show_alipay = open;
+}
+
+fn datacenter_section(app: &mut App, ui: &mut egui::Ui) {
+    ui.add_space(6.0);
+    ui.heading(app.tr("数据中心（公开数据集检索）", "Data Center (open datasets)"));
+    ui.horizontal(|ui| {
+        let hint_dc = app.tr("如 sentinel / DEM / land cover", "e.g. sentinel / DEM / land cover");
+        ui.add(egui::TextEdit::singleline(&mut app.dc_kw)
+            .hint_text(hint_dc)
+            .desired_width(180.0));
+        if ui.button(app.tr("搜索", "Search")).clicked() {
+            app.dc_search();
+        }
+    });
+    if app.dc_loading {
+        ui.label(egui::RichText::new(app.tr("检索中 …", "Searching ...")).small());
+    }
+    if !app.dc_status.is_empty() {
+        ui.label(egui::RichText::new(&app.dc_status).small().weak());
+    }
+    let items = app.dc_items.clone();
+    for it in items {
+        ui.label(egui::RichText::new(format!("[{}] {}", it.platform, it.title)).small().strong());
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new(&it.meta).small().weak());
+            ui.hyperlink_to(app.tr("打开", "open"), &it.url);
+        });
+    }
+    ui.label(egui::RichText::new(app.tr(
+        "Zenodo / Copernicus / NASA Earthdata 直接检索；OpenTopography / USGS EarthExplorer / GEE 需在其平台注册账号。",
+        "Zenodo / Copernicus / NASA Earthdata searched directly; OpenTopography / USGS / GEE need accounts.")).small().weak());
+}
+
+fn gee_section(app: &mut App, ui: &mut egui::Ui) {
+    ui.add_space(6.0);
+    ui.heading(app.tr("GEE 数据集目录（需 Google 账号）", "GEE Catalog (Google account needed)"));
+    let hint_gee = app.tr("筛选：Landsat / 水文 / 夜间", "Filter: Landsat / hydro / night");
+    ui.add(egui::TextEdit::singleline(&mut app.gee_kw).hint_text(hint_gee));
+    let kw = app.gee_kw.trim().to_lowercase();
+    let mut shown = 0;
+    for (id, name, time) in crate::app::GEE_DS.iter() {
+        if !kw.is_empty() && !id.to_lowercase().contains(&kw) && !name.to_lowercase().contains(&kw) {
+            continue;
+        }
+        shown += 1;
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new(*id).small().strong());
+            ui.hyperlink_to(app.tr("打开数据集", "open"),
+                &format!("https://developers.google.com/earth-engine/datasets/catalog/{id}"));
+        });
+        ui.label(egui::RichText::new(format!("{name} · {time}")).small().weak());
+    }
+    if shown == 0 {
+        ui.label(egui::RichText::new(app.tr("无匹配", "no match")).small().weak());
+    }
 }
 
 fn draw_feature_rings(painter: &egui::Painter, view: &crate::mapview::MapView, rect: &egui::Rect, feats: &[AdmFeature], color: egui::Color32, thickness: f32) {

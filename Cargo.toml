@@ -1,10 +1,10 @@
 [package]
 name = "hdmapdl"
-version = "4.0.0"
+version = "4.1.0"
 authors = ["xingguangYan"]
 edition = "2021"
 license = "MIT"
-description = "HD Map Downloader v3.0 - 多源高清地图瓦片下载器"
+description = "HD Map Downloader v4.1 - 多源高清地图瓦片下载器"
 repository = ""
 
 [dependencies]

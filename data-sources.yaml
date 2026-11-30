@@ -1,9 +1,9 @@
-# HD Map Downloader v4.0 - 数据源清单
+# HD Map Downloader v4.1 - 数据源清单
 # 标注: free=免Key; key=需注册申请 Key/License; time=时间序列(按日期)
 
 base_maps:
   - {id: esri, name: "Esri 世界影像", free: yes, license: "Esri 服务条款", url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"}
-  - {id: google_sat, name: "谷歌卫星影像", free: yes, license: "Google 条款(学习测试)", url: "https://mt0.google.cn/vt/lyrs=s&gl=cn&x={x}&y={y}&z={z}"}
+  - {id: google_sat, name: "谷歌卫星影像", free: yes, license: "Google 条款(学习测试)", url: "https://mt0.google.com/vt/lyrs=s&gl=cn&x={x}&y={y}&z={z}"}
   - {id: amap_sat, name: "高德卫星影像", free: yes, license: "高德服务条款", url: "https://webst01.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}"}
   - {id: osm, name: "OpenStreetMap", free: yes, license: "ODbL 1.0", url: "https://tile.openstreetmap.de/{z}/{x}/{y}.png"}
   - {id: carto, name: "CartoDB 浅/深矢量", free: yes, license: "CC-BY 4.0"}
@@ -47,3 +47,15 @@ portals_raw_data:
   - {name: "地理空间数据云", url: "https://www.gscloud.cn/"}
   - {name: "Copernicus 数据空间", url: "https://dataspace.copernicus.eu/"}
   - {name: "USGS EarthExplorer", url: "https://earthexplorer.usgs.gov/"}
+data_center:  # v4.1 公开元数据直接检索
+  - {id: zenodo, name: "Zenodo", free_partial: yes, url: "https://zenodo.org/api/records?q={q}"}
+  - {id: earthdata, name: "NASA Earthdata (CMR)", free_partial: yes, url: "https://cmr.earthdata.nasa.gov/search/collections?keyword={q}"}
+  - {id: copernicus, name: "Copernicus Data Space", free_partial: yes, url: "https://catalogue.dataspace.copernicus.eu/odata/v1/Products?$filter=contains(Name,'{q}')"}
+  - {id: opentopography, name: "OpenTopography", note: "需注册账号", url: "https://opentopography.org/"}
+  - {id: usgs, name: "USGS EarthExplorer", note: "需注册账号", url: "https://earthexplorer.usgs.gov/"}
+gee_catalog:  # v4.1 GEE 数据集目录(需 Google 账号 + Earth Engine 访问)
+  - {id: "LANDSAT/LC09/C02/T1_L2", name: "Landsat 9 C2 L2 30m"}
+  - {id: "LANDSAT/LC08/C02/T1_L2", name: "Landsat 8 C2 L2 30m"}
+  - {id: "COPERNICUS/S2_SR_HARMONIZED", name: "Sentinel-2 SR 10m"}
+  - {id: "COPERNICUS/S1_GRD", name: "Sentinel-1 GRD 10m"}
+  - {id: "NASA/NASADEM_HGT/001", name: "NASADEM 30m DEM"}

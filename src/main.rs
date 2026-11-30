@@ -1,4 +1,4 @@
-//! HD 高清地图下载器 v4.0 —— 桌面端入口
+//! HD 高清地图下载器 v4.1 —— 桌面端入口
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod adm;
@@ -16,15 +16,29 @@ mod ui;
 
 use eframe::egui;
 
+// 内嵌中文字体（Noto Sans SC, SIL OFL）：不依赖系统是否安装字体，任何机器都不乱码
+pub const CJK_FONT: &[u8] = include_bytes!("../assets/cjk.otf");
+
 fn install_fonts(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
-    // simhei.ttf 在中文 Windows 上基本都存在；msyh.ttc 为雅黑（集合字体）
+
+    // 1) 内嵌 OFL 中文字体置顶（SIL OFL，任何系统都不乱码）
+    fonts.font_data.insert(
+        "cjk".into(),
+        egui::FontData::from_owned(CJK_FONT.to_vec()).into(),
+    );
+    for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
+        fonts.families.entry(family).or_default().insert(0, "cjk".into());
+    }
+
+    // 2) 系统字体作为额外回退（雅黑/黑体/ macOS PingFang / Linux Noto CJK）
     let candidates = [
-        "C:/Windows/Fonts/simhei.ttf",
         "C:/Windows/Fonts/msyh.ttc",
-        "C:/Windows/Fonts/msyh.ttf",
+        "C:/Windows/Fonts/simhei.ttf",
         "C:/Windows/Fonts/NotoSansSC-Regular.ttf",
         "C:/Windows/Fonts/NotoSansSC-VF.ttf",
+        "/System/Library/Fonts/PingFang.ttc",
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
     ];
     for path in candidates {
         let p = std::path::Path::new(path);
@@ -35,17 +49,14 @@ fn install_fonts(ctx: &egui::Context) {
             if data.is_empty() {
                 continue;
             }
-            fonts.font_data.insert("cjk".into(), egui::FontData::from_owned(data).into());
-            for family in ["Proportional", "Monospace"] {
-                fonts
-                    .families
-                    .entry(egui::FontFamily::Name(family.into()))
-                    .or_default()
-                    .push("cjk".into());
+            fonts.font_data.insert("cjk_sys".into(), egui::FontData::from_owned(data).into());
+            for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
+                fonts.families.entry(family).or_default().push("cjk_sys".into());
             }
             break;
         }
     }
+
     ctx.set_fonts(fonts);
 }
 
@@ -74,7 +85,7 @@ fn main() -> eframe::Result<()> {
     };
 
     eframe::run_native(
-        "HD 高清地图下载器 v4.0",
+        "HD 高清地图下载器 v4.1",
         options,
         Box::new(move |cc| {
             install_fonts(&cc.egui_ctx);

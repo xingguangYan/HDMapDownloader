@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HD高清地图下载器 v4.0</title>
+<title>HD高清地图下载器 v4.1</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -91,11 +91,23 @@ input[type=range]{flex:1;padding:0}
 .adm-item .lb{font-size:10px;color:#7d8b9a}
 .leaflet-container{background:#151b24;font-family:inherit}
 .leaflet-bar a{background:#1c2634;color:#dbe4ee;border-color:#2c3a4e}
+
+#csearch{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:1000;background:rgba(18,25,36,.92);border:1px solid #2c3a4e;border-radius:9px;padding:5px;width:min(480px,70%)}
+#csearch-in{flex:1;background:#0f1620;border:1px solid #2c3a4e;color:#dbe4ee;border-radius:7px;padding:6px 10px;font-size:12px}
+#csearch .btn{max-width:44px}
+.dc-item{border:1px solid #242f3f;border-radius:8px;padding:8px;margin-bottom:6px;font-size:11.5px;background:#151d2a}
+.dc-item .t{font-weight:600;line-height:1.4}
+.dc-item .m{color:#7d8b9a;margin-top:3px;line-height:1.5}
+.dc-item .plat{font-size:9.5px;border-radius:5px;padding:1px 6px;margin-right:6px}
+.plat-zenodo{background:#14233f;color:#58a6ff}.plat-copernicus{background:#12351f;color:#3fb950}.plat-cmr{background:#3a2c14;color:#f0b35e}
+.gee-item{border:1px solid #242f3f;border-radius:8px;padding:8px;margin-bottom:6px;font-size:11.5px;background:#151d2a}
+.gee-item .t{font-weight:600}
+.gee-item .m{color:#7d8b9a;margin-top:3px;line-height:1.5}
 </style>
 </head>
 <body>
 <div id="topbar">
-  <div class="brand"><h1 data-i18n="t_title">HD 高清地图下载器</h1><span class="ver">v4.0</span></div>
+  <div class="brand"><h1 data-i18n="t_title">HD 高清地图下载器</h1><span class="ver">v4.1</span></div>
   <div class="sp"></div>
   <button class="btn" id="btn-lang" style="max-width:90px">EN</button>
 </div>
@@ -109,7 +121,12 @@ input[type=range]{flex:1;padding:0}
         <button class="btn" id="btn-point">◉ <span data-i18n="t_point">点选</span></button>
       </div>
       <div class="row">
+        <button class="btn on" id="btn-mode-img">🛰 <span data-i18n="t_modeimg">影像模式</span></button>
+        <button class="btn" id="btn-mode-vec">⬡ <span data-i18n="t_modevec">矢量模式</span></button>
+      </div>
+      <div class="row">
         <button class="btn warn" id="btn-clear">✕ <span data-i18n="t_clear">清除选区</span></button>
+        <button class="btn warn" id="btn-clearall">✕✕ <span data-i18n="t_clearall">全部清除</span></button>
       </div>
       <div class="row">
         <button class="btn" id="btn-dl">⬇ <span data-i18n="t_dl">下载选中瓦片 ZIP</span></button>
@@ -151,11 +168,17 @@ input[type=range]{flex:1;padding:0}
       <div class="row"><button class="btn" id="btn-search" data-i18n="t_search">检索选区场景</button></div>
       <div class="note" data-i18n="t_satnote">检索前会提示选择时间范围；Sentinel-2 可直接下载波段 COG。</div>
     </div>
+    <div class="sect">
+      <div class="hd">数据中心 / GEE</div>
+      <div class="row"><button class="btn" id="btn-dc">⌕ <span data-i18n="t_dc">数据中心搜索</span></button><button class="btn" id="btn-gee">◈ <span data-i18n="t_gee">GEE 数据集目录</span></button></div>
+      <div class="note" data-i18n="t_dcnote">Zenodo / NASA Earthdata / Copernicus 直接检索；OpenTopography、USGS、GEE 需对应账号</div>
+    </div>
     <div id="pbar-wrap"><div id="pbar"></div></div>
     <div id="status">就绪</div>
   </div>
   <div id="main">
     <div id="map"></div>
+    <div id="csearch"><input id="csearch-in" placeholder="搜索：数据源 / 行政区(武汉) / 数据集(sentinel)…"><button class="btn" id="csearch-btn">⌕</button></div>
     <div id="selinfo"></div>
     <div id="coord">--</div>
     <div id="scenes">
@@ -201,8 +224,39 @@ input[type=range]{flex:1;padding:0}
     <div class="ops"><button class="btn on" id="ms-ok" data-i18n="t_connect">接入</button><button class="btn" id="ms-cancel" data-i18n="t_cancel">取消</button></div>
   </div>
 </div>
+<div class="modal-mask" id="m-data">
+  <div class="modal" style="width:640px">
+    <h3>数据中心搜索 <small style="color:#7d8b9a;font-size:11px" data-i18n="t_dctitle">Zenodo / NASA Earthdata / Copernicus</small></h3>
+    <div class="row"><input id="dc-kw" placeholder="如 sentinel / DEM / land cover …"></div>
+    <div class="row"><button class="btn on" id="dc-ok" data-i18n="t_search2">搜索</button><button class="btn" id="dc-cancel" data-i18n="t_cancel">取消</button></div>
+    <div class="note" data-i18n="t_dcnote2">OpenTopography / USGS EarthExplorer / GEE 下载需在其平台注册账号；本面板仅检索公开元数据与链接。</div>
+    <div class="note" id="dc-status"></div>
+    <div id="dc-list" style="max-height:44vh;overflow-y:auto;margin-top:6px"></div>
+  </div>
+</div>
+<div class="modal-mask" id="m-gee">
+  <div class="modal" style="width:560px">
+    <h3>Google Earth Engine 数据集目录</h3>
+    <div class="note">在 GEE 中使用需 Google 账号并申请 Earth Engine 访问；点击条目打开官方数据集页（含 Code Editor 示例）。</div>
+    <div class="row"><input id="gee-kw" placeholder="筛选名称，如 Landsat / 水文 / 夜间…"></div>
+    <div class="row"><button class="btn" id="gee-open">打开 Earth Engine Code Editor</button><button class="btn" id="gee-cancel" data-i18n="t_cancel">取消</button></div>
+    <div id="gee-list" style="max-height:44vh;overflow-y:auto;margin-top:6px"></div>
+  </div>
+</div>
+<div class="modal-mask" id="m-region">
+  <div class="modal" style="width:380px">
+    <h3>已选中矢量区域</h3>
+    <div id="rg-name" style="font-size:14px;margin-bottom:8px"></div>
+    <div class="note" id="rg-meta"></div>
+    <div class="ops">
+      <button class="btn on" id="rg-dl">⬇ 下载矢量 GeoJSON</button>
+      <button class="btn" id="rg-img">🛰 设为影像范围并检索</button>
+      <button class="btn" id="rg-cancel">关闭</button>
+    </div>
+  </div>
+</div>
 <script>
-/* ================= HD Map Downloader v4.0 - core ================= */
+/* ================= HD Map Downloader v4.1 - core ================= */
 const $ = id => document.getElementById(id);
 function st(t){ $("status").textContent = t; }
 
@@ -224,6 +278,11 @@ const LANG = {
  t_mt:["检索前：选择时间范围","Before search: pick a time range"], t_from:["开始","From"], t_to:["结束","To"],
  t_start:["开始检索","Start Search"], t_cancel:["取消","Cancel"],
  t_ms:["接入自定义地图源（登录后接入）","Add custom map source (post-login)"], t_connect:["接入","Connect"],
+ t_modeimg:["影像模式","Image mode"], t_modevec:["矢量模式","Vector mode"], t_clearall:["全部清除","Clear all"],
+ t_dc:["数据中心搜索","Data center search"], t_gee:["GEE 数据集目录","Google Earth Engine catalog"],
+ t_dcnote:["Zenodo / NASA Earthdata / Copernicus 直接检索；OpenTopography、USGS、GEE 需对应账号","Zenodo / NASA Earthdata / Copernicus direct search; OpenTopography / USGS / GEE need accounts"],
+ t_search2:["搜索","Search"], t_dctitle:["Zenodo / NASA Earthdata / Copernicus","Zenodo / NASA Earthdata / Copernicus"],
+ t_dcnote2:["OpenTopography / USGS EarthExplorer / GEE 下载需在其平台注册账号；本面板仅检索公开元数据与链接。","OpenTopography / USGS EarthExplorer / GEE downloads require accounts; this panel searches public metadata & links only."],
  t_free:["免Key","No key"], t_needkey2:["需Key","Needs key"],
  g_base:["基础底图","Base maps"], g_sat:["卫星影像","Satellite imagery"], g_time:["时间序列","Time series"],
  g_cn:["国内源","China sources"], g_cust:["自定义","Custom"],
@@ -253,7 +312,7 @@ function applyI18n(){
     const v = LANG[el.getAttribute("data-i18n")]; if(v) el.textContent = v[lang];
   });
   $("btn-lang").textContent = lang===0 ? "EN" : "中文";
-  document.title = T("t_title") + " v4.0";
+  document.title = T("t_title") + " v4.1";
   renderSources(); renderToolBtns(); renderCollections();
 }
 
@@ -262,9 +321,9 @@ const SOURCES = [
  {id:"esri",  g:"g_base", name:"Esri 世界影像（高清卫星）",  en:"Esri World Imagery", kind:"xyz", free:true,
   url:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", max:19,
   license:"Esri 服务条款"},
- {id:"gsat",  g:"g_base", name:"谷歌卫星影像", en:"Google satellite", kind:"xyz", free:true,
-  url:"https://mt{s}.google.cn/vt/lyrs=s&gl=cn&x={x}&y={y}&z={z}", subs:["0","1","2","3"], max:20,
-  license:"Google 条款 - 仅供学习测试"},
+ {id:"gsat",  g:"g_base", name:"谷歌卫星影像（需科学上网/镜像）", en:"Google satellite (needs reachable network)", kind:"xyz", free:true,
+  url:"https://mt{s}.google.com/vt/lyrs=s&gl=cn&x={x}&y={y}&z={z}", subs:["0","1","2","3"], max:20,
+  license:"Google 条款 - 国内直连失败时请用 Esri/高德 卫星替代"},
  {id:"ghyb",  g:"g_base", name:"谷歌混合（影像+地名）", en:"Google hybrid", kind:"xyz", free:true,
   url:"https://mt{s}.google.cn/vt/lyrs=y&gl=cn&x={x}&y={y}&z={z}", subs:["0","1","2","3"], max:20,
   license:"Google 条款 - 仅供学习测试"},
@@ -596,7 +655,7 @@ $("btn-dl").onclick = async () => {
   $("btn-dl").style.display = "block";
   $("btn-stop").style.display = "none";
   if(dlStopped){ st(T("st_stop") + done); return; }
-  zip.file("README.txt", "HD Map Downloader v4.0\r\nSource: " + srcName(s) +
+  zip.file("README.txt", "HD Map Downloader v4.1\r\nSource: " + srcName(s) +
     "\r\nLicense: " + s.license + "\r\nZoom: " + zmin + "-" + zmax +
     "\r\nTime: " + (t||"-") + "\r\nAuthor: xingguangyan0703@gmail.com\r\nPlease respect the source license.");
   st(T("st_packing"));
@@ -773,7 +832,7 @@ async function dlBands(f, names, col){
     }
     $("pbar-wrap").style.display = "none";
     if(done){
-      zip.file("README.txt", "HD Map Downloader v4.0 bands\r\nScene: " + f.id + "\r\nCollection: " + col + "\r\nAuthor: xingguangyan0703@gmail.com");
+      zip.file("README.txt", "HD Map Downloader v4.1 bands\r\nScene: " + f.id + "\r\nCollection: " + col + "\r\nAuthor: xingguangyan0703@gmail.com");
       const blob = await zip.generateAsync({type:"blob"});
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
@@ -883,7 +942,11 @@ async function showAdm(code, feature){
         const bb = l.getBounds();
         setSelBounds({s:bb.getSouth(), n:bb.getNorth(), w:bb.getWest(), e:bb.getEast()}, nm);
         admCur = f;
-        st(T("st_admfound") + nm);
+        if(rgMode === "vec"){
+          showRegionCard(f);
+        } else {
+          st(T("st_admfound") + nm + (lang===1 ? " - set as image region; vector mode lets you download the vector" : "（已设为影像范围；切到矢量模式可下载矢量）"));
+        }
       });
     }
   }).addTo(map);
@@ -1001,6 +1064,181 @@ refreshAiInputs();
 renderZ();
 applySource();
 st(T("st_ready"));
-</script>
+/* ================= v4.1: 模式 / 全部清除 / 区域卡片 ================= */
+/* mode: "img" 影像模式(点矢量=设范围) "vec" 矢量模式(点矢量=选中下载) */
+let rgMode = "img";
+function renderModeBtns(){
+  $("btn-mode-img").classList.toggle("on", rgMode==="img");
+  $("btn-mode-vec").classList.toggle("on", rgMode==="vec");
+}
+$("btn-mode-img").onclick = () => { rgMode = "img"; renderModeBtns(); st(lang===1?"Image mode: click vector sets region":"影像模式：点击矢量设为范围"); };
+$("btn-mode-vec").onclick = () => { rgMode = "vec"; renderModeBtns(); st(lang===1?"Vector mode: click vector to select & download":"矢量模式：点击矢量即可选中下载"); };
+renderModeBtns();
+
+/* 全部清除: 选区 + 矢量 + 足迹 + 场景 + 多边形点 */
+$("btn-clearall").onclick = () => {
+  clearSelArtifacts(); selBounds = null;
+  if(admLayer){ map.removeLayer(admLayer); admLayer = null; }
+  admCur = null;
+  if(fpLayer){ map.removeLayer(fpLayer); fpLayer = null; }
+  $("scenes").style.display = "none"; $("scenes-list").innerHTML = ""; lastScenes = [];
+  $("selinfo").style.display = "none"; $("m-region").style.display = "none";
+  updateEst(); st(lang===1?"All cleared":"已全部清除：选区/矢量/足迹/场景");
+};
+
+/* 选中矢量后的交互卡片 */
+function showRegionCard(f){
+  const props = f.properties || {};
+  $("rg-name").textContent = (props.name || "") + (props.level ? ("（" + props.level + "）") : "");
+  $("rg-meta").textContent = (lang===1 ? "adcode " : "编码 ") + (props.adcode || "-") +
+    " - " + (lang===1 ? "click download to save GeoJSON, or use as imagery region" : "可下载矢量，或设为影像检索范围");
+  $("m-region").style.display = "flex";
+  regionFeature = f;
+}
+let regionFeature = null;
+$("rg-cancel").onclick = () => { $("m-region").style.display = "none"; };
+$("rg-dl").onclick = () => {
+  if(!regionFeature) return;
+  const blob = new Blob([JSON.stringify(regionFeature)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = ((regionFeature.properties && regionFeature.properties.adcode) || "adm") + "_" +
+    ((regionFeature.properties && regionFeature.properties.name) || "region") + ".geojson";
+  a.click();
+  $("m-region").style.display = "none";
+  st(lang===1 ? "GeoJSON saved" : "矢量已保存");
+};
+$("rg-img").onclick = () => {
+  $("m-region").style.display = "none";
+  rgMode = "img"; renderModeBtns();
+  if(selBounds){ st(lang===1 ? "Region set. Now search scenes or download tiles." : "已设为影像范围，可检索或下载。"); }
+};
+
+/* ================= v4.1: 中央搜索框 ================= */
+function doCenterSearch(q){
+  if(!q) return;
+  const s = SOURCES.find(x => x.name.indexOf(q) >= 0 || srcName(x).indexOf(q) >= 0 || x.id === q.toLowerCase());
+  if(s){ curSrc = s; renderSources(); applySource(); st((lang===1?"Source: ":"已切换数据源：") + srcName(s)); return; }
+  $("adm-kw").value = q;
+  $("btn-adm").onclick();
+  openDataPanel(q);
+}
+$("csearch-btn").onclick = () => doCenterSearch($("csearch-in").value.trim());
+$("csearch-in").addEventListener("keydown", e => { if(e.key === "Enter") doCenterSearch(e.target.value.trim()); });
+
+/* ================= v4.1: 数据中心 ================= */
+const DC_PLATS = [
+  {id:"zenodo", cls:"plat-zenodo", name:"Zenodo",
+   url:(q) => "https://zenodo.org/api/records?q=" + encodeURIComponent(q) + "&size=15",
+   parse:(j) => ((j.hits && j.hits.hits) || []).map(h => ({
+     t:(h.metadata && h.metadata.title) || h.id,
+     u:"https://zenodo.org/records/" + h.id,
+     d:((h.metadata && h.metadata.publication_date) || "").slice(0,10),
+     m:(h.metadata && h.metadata.resource_type && h.metadata.resource_type.title) || "record"
+   }))},
+  {id:"copernicus", cls:"plat-copernicus", name:"Copernicus",
+   url:(q) => "https://catalogue.dataspace.copernicus.eu/odata/v1/Products?$filter=contains(Name,'" + encodeURIComponent(q) + "')&$top=20",
+   parse:(j) => ((j.value) || []).map(v => ({
+     t:v.Name,
+     u:"https://browser.dataspace.copernicus.eu/?productsId=" + encodeURIComponent(v.Id),
+     d:((v.ContentDate && v.ContentDate.Start) || "").slice(0,10),
+     m:v.ContentType || "product"
+   }))},
+  {id:"cmr", cls:"plat-cmr", name:"Earthdata",
+   url:(q) => "https://cmr.earthdata.nasa.gov/search/collections?keyword=" + encodeURIComponent(q) + "&page_size=15",
+   parse:(j) => (((j.feed && j.feed.entry) || [])._ || []) && ((j.feed && j.feed.entry) || []).map(e => ({
+     t:e.title,
+     u:"https://search.earthdata.nasa.gov/search?q=" + encodeURIComponent(e.title),
+     d:(e.time_start || "").slice(0,10),
+     m:(e["short-name"] || (e["browse-flag"] ? "collection" : "dataset")) + (e.processing_level_id ? " L" + e.processing_level_id : "")
+   }))}
+];
+function openDataPanel(q){
+  $("m-data").style.display = "flex";
+  if(q){ $("dc-kw").value = q; dcSearch(); }
+}
+$("btn-dc").onclick = () => { $("m-data").style.display = "flex"; };
+$("dc-cancel").onclick = () => { $("m-data").style.display = "none"; };
+$("dc-ok").onclick = () => dcSearch();
+$("dc-kw").addEventListener("keydown", e => { if(e.key === "Enter") dcSearch(); });
+async function dcSearch(){
+  const q = $("dc-kw").value.trim();
+  if(!q){ $("dc-status").textContent = (lang===1?"type a keyword":"请输入关键字"); return; }
+  $("dc-list").innerHTML = "";
+  $("dc-status").textContent = lang===1 ? "searching ..." : "检索中 …";
+  await Promise.all(DC_PLATS.map(p => (async () => {
+    try{
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), 12000);
+      const r = await fetch(p.url(q), {headers:{"Accept":"application/json"}, signal: ctrl.signal});
+      clearTimeout(tid);
+      if(!r.ok) throw new Error("HTTP " + r.status);
+      const j = await r.json();
+      const items = p.parse(j);
+      if(!items.length) return;
+      const head = document.createElement("div");
+      head.style.cssText = "font-size:11px;color:#58a6ff;margin:8px 0 4px;letter-spacing:.5px";
+      head.textContent = "- " + p.name + " (" + items.length + ") -";
+      $("dc-list").appendChild(head);
+      items.forEach(it => {
+        const el = document.createElement("div");
+        el.className = "dc-item";
+        el.innerHTML = '<div class="t"><span class="plat ' + p.cls + '">' + p.name + '</span></div>' +
+          '<div class="t" style="margin-top:3px">' + (it.t + "").slice(0,140) + '</div>' +
+          '<div class="m">' + (it.d || "-") + ' - ' + (it.m || "") +
+          ' <a href="' + it.u + '" target="_blank" style="color:#58a6ff">[' + (lang===1?"open":"打开") + ']</a></div>';
+        $("dc-list").appendChild(el);
+      });
+    }catch(e){
+      const el = document.createElement("div");
+      el.className = "dc-item";
+      el.innerHTML = '<div class="m">' + p.name + ' ' + (lang===1?"failed: ":"检索失败：") + (e.message || "") + '</div>';
+      $("dc-list").appendChild(el);
+    }
+  })()));
+  $("dc-status").textContent = lang===1 ? "done. more platforms need accounts (see note)" : "检索完成。更多平台需账号（见说明）";
+}
+
+/* ================= v4.1: GEE 数据集目录 ================= */
+const GEE_DS = [
+ ["LANDSAT/LC09/C02/T1_L2","Landsat 9 Collection 2 L2 (30m, SR+热)","2022-01-01 至今"],
+ ["LANDSAT/LC08/C02/T1_L2","Landsat 8 Collection 2 L2 (30m, SR+热)","2013-04-01 至今"],
+ ["COPERNICUS/S2_SR_HARMONIZED","Sentinel-2 地表反射率 (10m, 5天)","2017-01-01 至今"],
+ ["COPERNICUS/S1_GRD","Sentinel-1 GRD 雷达 (10m)","2014-10-01 至今"],
+ ["MODIS/061/MOD13Q1","MODIS Terra NDVI/EVI 16天 (250m)","2000-02-18 至今"],
+ ["MODIS/061/MCD43A4","MODIS BRDF 反射率 500m","2000-02-16 至今"],
+ ["ECMWF/ERA5_LAND/MONTHLY_AGGR","ERA5-Land 月度气象再分析","1970-01-01 至今"],
+ ["UCSB-CHG/CHIRPS/DAILY","CHIRPS 日降水 (5km)","1981-01-01 至今"],
+ ["NASA/GPM_L3/IMERG_V07","GPM IMERG 半小时降水","2000-06-01 至今"],
+ ["ESA/WorldCover/v200","ESA WorldCover 土地覆盖 2021 (10m)","2021"],
+ ["USGS/SRTMGL1_003","SRTM 数字高程 30m","2000"],
+ ["NOAA/GOES/16/MCMIPF","GOES-16 气象影像 (1km, 10分钟)","2017-07-10 至今"],
+ ["JRC/GSW1_4/GlobalSurfaceWater","全球地表水 1984-2021","1984-2021"],
+ ["GOOGLE/DynamicWorld/V1","Dynamic World 近实时土地覆盖 (10m)","2015-06-27 至今"],
+ ["NOAA/VIIRS/DNB/MONTHLY_V1/VCMSLCFG","VIIRS 夜间灯光月度 (500m)","2012-04-01 至今"],
+ ["COPERNICUS/CORINE/V20/100m","CORINE 土地覆盖 (100m)","1985-2018"],
+ ["WRI/GFW/FORMA_ALERTS","Global Forest Watch 毁林警报","2015-01-01 至今"],
+ ["HYDROSHEDS/Hydro_GDB","HydroSHEDS 水文流域","-"]
+];
+function renderGee(kw){
+  const list = $("gee-list"); list.innerHTML = "";
+  GEE_DS.forEach(g => {
+    if(kw && (g[0] + g[1]).toLowerCase().indexOf(String(kw).toLowerCase()) < 0) return;
+    const el = document.createElement("div");
+    el.className = "gee-item";
+    el.innerHTML = '<div class="t">' + g[0] + '</div><div class="m">' + g[1] +
+      '<br>' + (lang===1?"time ":"时间 ") + g[2] +
+      ' <a href="https://developers.google.com/earth-engine/datasets/catalog/' + g[0] +
+      '" target="_blank" style="color:#58a6ff">[' + (lang===1?"open dataset":"打开数据集") + ']</a></div>';
+    list.appendChild(el);
+  });
+  if(!list.children.length) list.innerHTML = '<div class="m" style="color:#7d8b9a">no match</div>';
+}
+$("btn-gee").onclick = () => { $("m-gee").style.display = "flex"; renderGee($("gee-kw").value.trim()); };
+$("gee-kw").addEventListener("input", () => renderGee($("gee-kw").value.trim()));
+$("gee-cancel").onclick = () => { $("m-gee").style.display = "none"; };
+$("gee-open").onclick = () => window.open("https://code.earthengine.google.com/", "_blank");
+
+/* ================= v4.1: i18n 补充 ================= */</script>
 </body>
 </html>
